@@ -34,15 +34,15 @@
 //   SHARED WEIGHT PUSH HANDLER (used by /api/weight and /api/push-weight) 10517-10620
 //   WEB SERVER                                           10621-11736
 //   CLOUD COMMUNICATION                                  11737-12093
-//   WEIGH WORKFLOW  (IDLE → SCANNING → STABLE_WAIT → SENDING) 12094-12601
-//   mDNS                                                 12602-12639
-//   SCALE                                                12640-12810
-//   ES8311 codec beep (I2S slave mode, Wire I2C @ 0x18)  12811-12928
-//   RFID                                                 12929-14024
-//   OTA — Over-the-air firmware + filesystem update    14025-14704
-//   LVGL bridge + main weigh screen                      14705-15821
-//   Remote live view: the screen out, taps back in       15822-16671
-//   SETUP & LOOP                                         16672-17971
+//   WEIGH WORKFLOW  (IDLE → SCANNING → STABLE_WAIT → SENDING) 12094-12608
+//   mDNS                                                 12609-12646
+//   SCALE                                                12647-12817
+//   ES8311 codec beep (I2S slave mode, Wire I2C @ 0x18)  12818-12935
+//   RFID                                                 12936-14031
+//   OTA — Over-the-air firmware + filesystem update    14032-14711
+//   LVGL bridge + main weigh screen                      14712-15847
+//   Remote live view: the screen out, taps back in       15848-16697
+//   SETUP & LOOP                                         16698-17998
 //
 //   To regenerate:  bash scripts/update_toc.sh
 // --- TOC END -----------------------------------------------
@@ -12201,10 +12201,17 @@ void handleWeighWorkflow(float w) {
 
         bool weightConfirmed = (wfWeightPresentSinceMs > 0 && (now - wfWeightPresentSinceMs) >= SCAN_START_HOLD_MS);
 
+        // A TigerTag/Firebase account is one way to be allowed to send a
+        // weigh-in; being paired with a Filament Studio server is the other.
+        // They are independent cloud destinations (see pushWeightToCloud()'s
+        // early branch) and neither needs the other -- a Filament Studio
+        // pairing must be able to start a session on its own, with no
+        // TigerTag account at all.
+        bool canSendWeight = firebaseAuth || (fsBaseUrl.length() > 0 && fsDeviceToken.length() > 0);
         if (w >= SCAN_START_WEIGHT_G
             && weightConfirmed
             && now >= wfRescanBlockedUntilMs
-            && firebaseAuth
+            && canSendWeight
             && WiFi.isConnected()
             && !gPostFirebaseStabilizePending
             && !rfidLockedForCurrentLoad
@@ -15460,17 +15467,21 @@ static void lvglUpdateMainScreen(float weight, const String& uid, OledState stat
                 state == OLED_STATE_SENDING  || state == OLED_STATE_NO_TAG);
         const char *statusLbl;
         lv_color_t statusBg, statusFg;
-        // With no account, the weigh workflow never starts (the IDLE→SCANNING
-        // transition requires firebaseAuth), so the resting badge must say WHY
-        // rather than promising a "Ready" it cannot honour. Blue "connecting"
-        // covers the few seconds a saved account takes to sign back in at
-        // boot — same tri-state as the Settings account row.
+        // With neither a TigerTag account nor a Filament Studio pairing, the
+        // weigh workflow never starts (see canSendWeight in the weigh
+        // workflow further up), so the resting badge must say WHY rather than
+        // promising a "Ready" it cannot honour. Blue "connecting" covers the
+        // few seconds a saved account takes to sign back in at boot — same
+        // tri-state as the Settings account row. A Filament Studio pairing is
+        // its own complete answer to "is this scale set up to send weights" —
+        // it counts as ready on its own, no TigerTag account needed or wanted.
         bool accountPending = (!firebaseAuth && firebaseRefreshToken.length() > 0);
+        bool fsReady = (fsBaseUrl.length() > 0 && fsDeviceToken.length() > 0);
         switch (state) {
             case OLED_STATE_IDLE:
-                if (firebaseAuth)          { statusLbl = t(I18N_READY);           statusBg = LVCOL_GREEN;  }
-                else if (accountPending)   { statusLbl = t(I18N_WIFI_CONNECTING); statusBg = LVCOL_ACCENT; }
-                else                       { statusLbl = t(I18N_NO_ACCOUNT);      statusBg = LVCOL_RED;    }
+                if (firebaseAuth || fsReady) { statusLbl = t(I18N_READY);           statusBg = LVCOL_GREEN;  }
+                else if (accountPending)     { statusLbl = t(I18N_WIFI_CONNECTING); statusBg = LVCOL_ACCENT; }
+                else                         { statusLbl = t(I18N_NO_ACCOUNT);      statusBg = LVCOL_RED;    }
                 statusFg = LVCOL_TEXT; break;
             case OLED_STATE_WEIGHING:
             case OLED_STATE_UID_DETECTED:
@@ -15490,9 +15501,9 @@ static void lvglUpdateMainScreen(float weight, const String& uid, OledState stat
             case OLED_STATE_AUTOTARE:
                 statusLbl = t(I18N_AUTO_TARE); statusBg = LVCOL_ACCENT; statusFg = LVCOL_TEXT; break;
             default:
-                if (firebaseAuth)          { statusLbl = t(I18N_READY);           statusBg = LVCOL_GREEN;  }
-                else if (accountPending)   { statusLbl = t(I18N_WIFI_CONNECTING); statusBg = LVCOL_ACCENT; }
-                else                       { statusLbl = t(I18N_NO_ACCOUNT);      statusBg = LVCOL_RED;    }
+                if (firebaseAuth || fsReady) { statusLbl = t(I18N_READY);           statusBg = LVCOL_GREEN;  }
+                else if (accountPending)     { statusLbl = t(I18N_WIFI_CONNECTING); statusBg = LVCOL_ACCENT; }
+                else                         { statusLbl = t(I18N_NO_ACCOUNT);      statusBg = LVCOL_RED;    }
                 statusFg = LVCOL_TEXT;
         }
         lv_obj_set_style_bg_opa(lvBadgeBox, LV_OPA_COVER, 0);
@@ -15813,9 +15824,24 @@ static void lvglOpenEmptyWeighScreen() {
 // while the empty-weigh screen is the one on screen (see the gUseLvglMainScreen
 // branch there) -- same cadence, just a different, much smaller set of
 // widgets to refresh. Two decimals on purpose, see the block comment above.
+//
+// lv_label_set_text_fmt("%.2f g", ...) does NOT work on this build: lv_conf.h
+// pins LV_SPRINTF_CUSTOM 0 and LV_SPRINTF_USE_FLOAT 0, so LVGL's own built-in
+// vsnprintf has no float support at all and silently drops the value -- which
+// is also why every other weight label in this file (lvWeightLabel included)
+// formats through a plain int and never hands LVGL a %f. Same fix here: split
+// into whole grams and hundredths by hand with roundf(), exactly as
+// weight_available is rounded elsewhere in this file, and build the string
+// with plain C snprintf (always float-capable) before handing LVGL the
+// finished text.
 static void lvglUpdateEmptyWeighScreen(float weight) {
     if (!lvEmptyWeighValueLabel) return;
-    lv_label_set_text_fmt(lvEmptyWeighValueLabel, "%.2f g", weight);
+    int hundredths = (int)roundf(weight * 100.0f);
+    bool neg = hundredths < 0;
+    if (neg) hundredths = -hundredths;
+    char buf[24];
+    snprintf(buf, sizeof(buf), "%s%d.%02d g", neg ? "-" : "", hundredths / 100, hundredths % 100);
+    lv_label_set_text(lvEmptyWeighValueLabel, buf);
 }
 
 // ============================================================================
@@ -16937,6 +16963,7 @@ void loop() {
         if (gBootComplete && sAccPromptAt != 0 && millis() >= sAccPromptAt
             && wfPhase == WF_IDLE && WiFi.isConnected()
             && !firebaseAuth && firebaseRefreshToken.length() == 0
+            && fsBaseUrl.length() == 0   // already paired with Filament Studio instead -- no account wanted
             && lvScreen != nullptr && lv_scr_act() == lvScreen) {
             if (obPrompt(OB_ICON_ACCOUNT, t(I18N_ACC_PROMPT_Q), "", t(I18N_ACC_CONNECT), true)) {
                 if (runSignInForm()) firebaseAuth = true;
