@@ -6719,7 +6719,7 @@ static void runFilamentStudioForm() {
             return;
         }
         if (act == A_URL || act == A_CODE || act == A_NAME) {
-            int key = act == A_URL ? I18N_FS_SERVER_URL : act == A_CODE ? I18N_FS_DEVICE_CODE : I18N_FS_DEVICE_NAME;
+            LangKey key = act == A_URL ? I18N_FS_SERVER_URL : act == A_CODE ? I18N_FS_DEVICE_CODE : I18N_FS_DEVICE_NAME;
             String v = tsKeyboard(t(key), false);
             if (!kbCancelled(v)) {
                 if (act == A_URL) baseUrl = v; else if (act == A_CODE) deviceCode = v; else deviceName = v;
