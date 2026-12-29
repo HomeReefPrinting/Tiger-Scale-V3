@@ -155,6 +155,10 @@ enum LangKey : uint8_t {
     // Empty-spool weigh screen (swipe-right from the main weigh screen)
     I18N_EMPTY_SPOOL_TITLE,
     I18N_EMPTY_SPOOL_PROMPT,
+    I18N_FS_NOT_PAIRED,
+    I18N_FS_SERVER_URL,
+    I18N_FS_DEVICE_CODE,
+    I18N_FS_DEVICE_NAME,
     I18N_COUNT,
 };
 
@@ -287,6 +291,10 @@ static const char* const kStrings[NUM_LANGS][I18N_COUNT] = {
           /* RFID_AUTO_BEST  */ "Best level",
           /* EMPTY_SPOOL_TITLE  */ "Weigh empty spool",
           /* EMPTY_SPOOL_PROMPT */ "Place empty spool on scale",
+          /* FS_NOT_PAIRED      */ "Not connected",
+          /* FS_SERVER_URL      */ "Server address",
+          /* FS_DEVICE_CODE     */ "Device code",
+          /* FS_DEVICE_NAME     */ "Display name",
     },
     // PT (Brazilian Portuguese — Studio's "pt")
     {
@@ -413,6 +421,10 @@ static const char* const kStrings[NUM_LANGS][I18N_COUNT] = {
           /* RFID_AUTO_BEST  */ "Melhor nível",
           /* EMPTY_SPOOL_TITLE  */ "Pesar bobina vazia",
           /* EMPTY_SPOOL_PROMPT */ "Coloque a bobina vazia na balanca",
+          /* FS_NOT_PAIRED      */ "Nao conectado",
+          /* FS_SERVER_URL      */ "Endereco do servidor",
+          /* FS_DEVICE_CODE     */ "Codigo do dispositivo",
+          /* FS_DEVICE_NAME     */ "Nome de exibicao",
     },
     // FR
     {
@@ -539,6 +551,10 @@ static const char* const kStrings[NUM_LANGS][I18N_COUNT] = {
           /* RFID_AUTO_BEST  */ "Meilleur niveau",
           /* EMPTY_SPOOL_TITLE  */ "Peser la bobine vide",
           /* EMPTY_SPOOL_PROMPT */ "Placez la bobine vide sur la balance",
+          /* FS_NOT_PAIRED      */ "Non connecte",
+          /* FS_SERVER_URL      */ "Adresse du serveur",
+          /* FS_DEVICE_CODE     */ "Code de l'appareil",
+          /* FS_DEVICE_NAME     */ "Nom d'affichage",
     },
     // ES
     {
@@ -665,6 +681,10 @@ static const char* const kStrings[NUM_LANGS][I18N_COUNT] = {
           /* RFID_AUTO_BEST  */ "Mejor nivel",
           /* EMPTY_SPOOL_TITLE  */ "Pesar bobina vacia",
           /* EMPTY_SPOOL_PROMPT */ "Coloca la bobina vacia en la bascula",
+          /* FS_NOT_PAIRED      */ "No conectado",
+          /* FS_SERVER_URL      */ "Direccion del servidor",
+          /* FS_DEVICE_CODE     */ "Codigo del dispositivo",
+          /* FS_DEVICE_NAME     */ "Nombre para mostrar",
     },
     // DE
     {
@@ -791,6 +811,10 @@ static const char* const kStrings[NUM_LANGS][I18N_COUNT] = {
           /* RFID_AUTO_BEST  */ "Bestes Niveau",
           /* EMPTY_SPOOL_TITLE  */ "Leerspule wiegen",
           /* EMPTY_SPOOL_PROMPT */ "Leere Spule auf die Waage legen",
+          /* FS_NOT_PAIRED      */ "Nicht verbunden",
+          /* FS_SERVER_URL      */ "Server-Adresse",
+          /* FS_DEVICE_CODE     */ "Geraetecode",
+          /* FS_DEVICE_NAME     */ "Anzeigename",
     },
     // ZH (Han characters, not pinyin)
     // The glyphs come from a generated subset font — scripts/make-cjk-font.sh —
@@ -923,6 +947,10 @@ static const char* const kStrings[NUM_LANGS][I18N_COUNT] = {
         /* RFID_AUTO_BEST  */ "最佳等级",
         /* EMPTY_SPOOL_TITLE  */ "称量空料盘",
         /* EMPTY_SPOOL_PROMPT */ "将空料盘放在秤上",
+        /* FS_NOT_PAIRED      */ "未连接",
+        /* FS_SERVER_URL      */ "服务器地址",
+        /* FS_DEVICE_CODE     */ "设备代码",
+        /* FS_DEVICE_NAME     */ "显示名称",
     },
     // IT
     {
@@ -1049,6 +1077,10 @@ static const char* const kStrings[NUM_LANGS][I18N_COUNT] = {
           /* RFID_AUTO_BEST  */ "Livello migliore",
           /* EMPTY_SPOOL_TITLE  */ "Pesa bobina vuota",
           /* EMPTY_SPOOL_PROMPT */ "Posiziona la bobina vuota sulla bilancia",
+          /* FS_NOT_PAIRED      */ "Non connesso",
+          /* FS_SERVER_URL      */ "Indirizzo server",
+          /* FS_DEVICE_CODE     */ "Codice dispositivo",
+          /* FS_DEVICE_NAME     */ "Nome visualizzato",
     },
     // PL
     {
@@ -1175,6 +1207,10 @@ static const char* const kStrings[NUM_LANGS][I18N_COUNT] = {
           /* RFID_AUTO_BEST  */ "Najlepszy poziom",
           /* EMPTY_SPOOL_TITLE  */ "Zwaz pusta szpule",
           /* EMPTY_SPOOL_PROMPT */ "Postaw pusta szpule na wadze",
+          /* FS_NOT_PAIRED      */ "Niepolaczony",
+          /* FS_SERVER_URL      */ "Adres serwera",
+          /* FS_DEVICE_CODE     */ "Kod urzadzenia",
+          /* FS_DEVICE_NAME     */ "Nazwa wyswietlana",
     },
     // PT-PT (European Portuguese — Studio's "pt-pt")
     {
@@ -1301,6 +1337,10 @@ static const char* const kStrings[NUM_LANGS][I18N_COUNT] = {
         /* RFID_AUTO_BEST  */ "Melhor nível",
         /* EMPTY_SPOOL_TITLE  */ "Pesar a bobine vazia",
         /* EMPTY_SPOOL_PROMPT */ "Coloque a bobine vazia na balanca",
+        /* FS_NOT_PAIRED      */ "Nao ligado",
+        /* FS_SERVER_URL      */ "Endereco do servidor",
+        /* FS_DEVICE_CODE     */ "Codigo do dispositivo",
+        /* FS_DEVICE_NAME     */ "Nome a exibir",
     },
     // RU (Russian — Studio's "ru")
     {
@@ -1427,6 +1467,10 @@ static const char* const kStrings[NUM_LANGS][I18N_COUNT] = {
         /* RFID_AUTO_BEST  */ "Лучший уровень",
         /* EMPTY_SPOOL_TITLE  */ "Взвесить пустую катушку",
         /* EMPTY_SPOOL_PROMPT */ "Положите пустую катушку на весы",
+        /* FS_NOT_PAIRED      */ "Не подключено",
+        /* FS_SERVER_URL      */ "Адрес сервера",
+        /* FS_DEVICE_CODE     */ "Код устройства",
+        /* FS_DEVICE_NAME     */ "Отображаемое имя",
     },
     // NL (Dutch — Studio's "nl")
     {
@@ -1553,6 +1597,10 @@ static const char* const kStrings[NUM_LANGS][I18N_COUNT] = {
         /* RFID_AUTO_BEST  */ "Beste niveau",
         /* EMPTY_SPOOL_TITLE  */ "Lege spoel wegen",
         /* EMPTY_SPOOL_PROMPT */ "Plaats lege spoel op de weegschaal",
+        /* FS_NOT_PAIRED      */ "Niet verbonden",
+        /* FS_SERVER_URL      */ "Serveradres",
+        /* FS_DEVICE_CODE     */ "Apparaatcode",
+        /* FS_DEVICE_NAME     */ "Weergavenaam",
     },
 };
 

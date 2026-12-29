@@ -15,34 +15,34 @@
 //
 //   TABLE OF CONTENTS                                     line range
 //   ---------------------------------------------------- -----------
-//   HARDWARE CONFIGURATION                                 259-  452
-//   OTA CONFIGURATION                                      453-  485
-//   FORWARD DECLARATIONS                                   486-  796
-//   WEIGHT ROUNDING                                        797-  829
-//   GLOBAL OBJECTS                                         830- 1769
-//   CONFIGURATION VARIABLES                               1770- 2212
-//   OLED DISPLAY                                          2213- 3004
-//   CLOUD PARSING                                         3005- 3019
-//   WIFI SETUP                                            3020- 8210
-//   LITTLEFS                                              8211- 8510
-//   FIREBASE AUTHENTICATION                               8511-10193
-//   WEBSOCKET                                            10194-10220
-//   CLOUD WORKER TASK  (non-blocking Firestore on core 0) 10221-10355
-//   UNIFIED WS FRAME BUILDER                             10356-10480
-//   WEIGHT FILTER HELPERS                                10481-10495
-//   POST-SEND STATE RESET (shared by all send paths)     10496-10516
-//   SHARED WEIGHT PUSH HANDLER (used by /api/weight and /api/push-weight) 10517-10620
-//   WEB SERVER                                           10621-11736
-//   CLOUD COMMUNICATION                                  11737-12093
-//   WEIGH WORKFLOW  (IDLE → SCANNING → STABLE_WAIT → SENDING) 12094-12608
-//   mDNS                                                 12609-12646
-//   SCALE                                                12647-12817
-//   ES8311 codec beep (I2S slave mode, Wire I2C @ 0x18)  12818-12935
-//   RFID                                                 12936-14031
-//   OTA — Over-the-air firmware + filesystem update    14032-14711
-//   LVGL bridge + main weigh screen                      14712-15847
-//   Remote live view: the screen out, taps back in       15848-16697
-//   SETUP & LOOP                                         16698-17998
+//   HARDWARE CONFIGURATION                                 260-  453
+//   OTA CONFIGURATION                                      454-  486
+//   FORWARD DECLARATIONS                                   487-  798
+//   WEIGHT ROUNDING                                        799-  831
+//   GLOBAL OBJECTS                                         832- 1771
+//   CONFIGURATION VARIABLES                               1772- 2214
+//   OLED DISPLAY                                          2215- 3006
+//   CLOUD PARSING                                         3007- 3021
+//   WIFI SETUP                                            3022- 8344
+//   LITTLEFS                                              8345- 8644
+//   FIREBASE AUTHENTICATION                               8645-10327
+//   WEBSOCKET                                            10328-10354
+//   CLOUD WORKER TASK  (non-blocking Firestore on core 0) 10355-10489
+//   UNIFIED WS FRAME BUILDER                             10490-10614
+//   WEIGHT FILTER HELPERS                                10615-10629
+//   POST-SEND STATE RESET (shared by all send paths)     10630-10650
+//   SHARED WEIGHT PUSH HANDLER (used by /api/weight and /api/push-weight) 10651-10754
+//   WEB SERVER                                           10755-11870
+//   CLOUD COMMUNICATION                                  11871-12227
+//   WEIGH WORKFLOW  (IDLE → SCANNING → STABLE_WAIT → SENDING) 12228-12742
+//   mDNS                                                 12743-12780
+//   SCALE                                                12781-12951
+//   ES8311 codec beep (I2S slave mode, Wire I2C @ 0x18)  12952-13069
+//   RFID                                                 13070-14165
+//   OTA — Over-the-air firmware + filesystem update    14166-14845
+//   LVGL bridge + main weigh screen                      14846-15989
+//   Remote live view: the screen out, taps back in       15990-16839
+//   SETUP & LOOP                                         16840-18140
 //
 //   To regenerate:  bash scripts/update_toc.sh
 // --- TOC END -----------------------------------------------
@@ -107,7 +107,8 @@ struct MetadataCache { String mfr; String mat; String col; uint32_t productId; }
 #include <esp_system.h>
 #include <esp_mac.h>           // esp_read_mac() — see macSuffix4()
 #include "logo_tigertag.h"        // 150x150 RGB565 logo for screensaver bounce
-#include "logo_tigertag_splash.h" // 480x320 RGB565 TigerTag logo for boot splash
+#include "logo_tigertag_splash.h" // 480x320 RGB565 boot splash (gBootSplash) -- this operator's own logo, not TigerTag's; filename kept to limit the diff
+#include "logo_dk3d_title.h"      // 28x28 RGB565 logo flanking the main screen's title (gTitleLogoDsc)
 #include "icon_bolt.h"            // 8x14 RGB565 charging-bolt icon for the battery status icon
 #include "i18n.h"                 // translation table — edit i18n.h to add/change strings
 #include "live_page.h"            // the live view's browser page — see §LIVE
@@ -565,6 +566,7 @@ static void runHardwareTest();
 static void runOtaMenu();
 static bool runAccountPairing(bool* wantsEmail);
 static bool runSignInForm();
+static void runFilamentStudioForm();
 static void runLanSettings();
 static bool lvglConfirm(const char *question);
 static void lvglNotice(const char *msg);
@@ -2240,7 +2242,7 @@ static void lcdResetByTCA9554(TwoWire &bus) {
 static void drawSplash() {
     if (!gDisplayReady || gfx == nullptr) return;
     gfx->fillScreen(DARK_BG);
-    gfx->draw16bitRGBBitmap(0, 0, (uint16_t *)gTigerTagSplash, TIGERTAG_SPLASH_W, TIGERTAG_SPLASH_H);
+    gfx->draw16bitRGBBitmap(0, 0, (uint16_t *)gBootSplash, BOOT_SPLASH_W, BOOT_SPLASH_H);
     gfx->flush();
 }
 
@@ -6637,6 +6639,130 @@ static bool runSignInForm() {
     }
 }
 
+// Pairs this scale with a Filament Studio server: the same three fields and
+// the same /api/filament-studio/pair logic the browser-facing endpoint runs
+// (§19), just driven from the touchscreen instead of a POST body. Filament
+// Studio's own "Pairing-Code" button (Settings -> Waage/NFC-Geraet) is where
+// the server address and device code come from -- this form only consumes
+// them, it does not discover them.
+static void runFilamentStudioForm() {
+    enum { A_NONE = 0, A_BACK, A_URL, A_CODE, A_NAME, A_CONNECT };
+    static int sAct;
+    sAct = A_NONE;
+    auto cb = [](lv_event_t *e) {
+        sAct = (int)(intptr_t)lv_obj_get_user_data((lv_obj_t *)lv_event_get_target(e));
+    };
+
+    String baseUrl = fsBaseUrl, deviceCode, deviceName = fsDeviceName;
+
+    lv_obj_t *scr = lv_obj_create(nullptr);
+    lv_obj_set_style_bg_color(scr, LVCOL_BG, 0);
+    lv_obj_set_style_border_width(scr, 0, 0);
+    lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
+
+    lvglAddHeader(scr, "Filament Studio", cb, nullptr, (intptr_t)A_BACK);
+
+    auto field = [&](int y, int action) {
+        lv_obj_t *f = lv_btn_create(scr);
+        lv_obj_set_size(f, 380, 50);
+        lv_obj_align(f, LV_ALIGN_TOP_MID, 0, y);
+        lv_obj_set_style_bg_color(f, LVCOL_CARD, 0);
+        lv_obj_set_style_border_color(f, LVCOL_BORDER, 0);
+        lv_obj_set_style_border_width(f, 1, 0);
+        lv_obj_set_style_radius(f, 10, 0);
+        lv_obj_set_style_shadow_width(f, 0, 0);
+        lv_obj_set_user_data(f, (void *)(intptr_t)action);
+        lv_obj_add_event_cb(f, cb, LV_EVENT_CLICKED, nullptr);
+        lv_obj_t *l = lv_label_create(f);
+        lv_obj_set_style_text_font(l, &gFont16, 0);
+        lv_obj_align(l, LV_ALIGN_LEFT_MID, 14, 0);
+        return l;
+    };
+    lv_obj_t *urlLbl  = field(58,  A_URL);
+    lv_obj_t *codeLbl = field(116, A_CODE);
+    lv_obj_t *nameLbl = field(174, A_NAME);
+
+    lv_obj_t *connectBtn = lv_btn_create(scr);
+    lv_obj_set_size(connectBtn, 380, 50);
+    lv_obj_align(connectBtn, LV_ALIGN_TOP_MID, 0, 238);
+    lv_obj_set_style_bg_color(connectBtn, LVCOL_CARD, 0);
+    lv_obj_set_style_border_color(connectBtn, LVCOL_GREEN, 0);
+    lv_obj_set_style_border_width(connectBtn, 1, 0);
+    lv_obj_set_style_radius(connectBtn, 10, 0);
+    lv_obj_set_style_shadow_width(connectBtn, 0, 0);
+    lv_obj_set_user_data(connectBtn, (void *)(intptr_t)A_CONNECT);
+    lv_obj_add_event_cb(connectBtn, cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *connectLbl = lv_label_create(connectBtn);
+    lv_label_set_text(connectLbl, t(I18N_ACC_CONNECT));
+    lv_obj_set_style_text_color(connectLbl, LVCOL_GREEN, 0);
+    lv_obj_center(connectLbl);
+
+    auto paint = [&]() {
+        lv_label_set_text(urlLbl, baseUrl.length() ? baseUrl.c_str() : t(I18N_FS_SERVER_URL));
+        lv_obj_set_style_text_color(urlLbl, baseUrl.length() ? LVCOL_TEXT : LVCOL_MUTED, 0);
+        lv_label_set_text(codeLbl, deviceCode.length() ? deviceCode.c_str() : t(I18N_FS_DEVICE_CODE));
+        lv_obj_set_style_text_color(codeLbl, deviceCode.length() ? LVCOL_TEXT : LVCOL_MUTED, 0);
+        lv_label_set_text(nameLbl, deviceName.length() ? deviceName.c_str() : t(I18N_FS_DEVICE_NAME));
+        lv_obj_set_style_text_color(nameLbl, deviceName.length() ? LVCOL_TEXT : LVCOL_MUTED, 0);
+    };
+    paint();
+
+    lv_scr_load(scr);
+    for (;;) {
+        sAct = A_NONE;
+        while (sAct == A_NONE) { lv_timer_handler(); delay(5); }
+        int act = sAct;
+
+        if (act == A_BACK) {
+            lv_scr_load(lvScreen); lv_obj_del(scr);
+            { int16_t dx, dy; uint32_t t0 = millis(); while (tsRead(dx, dy) && millis()-t0 < 800) delay(20); }
+            return;
+        }
+        if (act == A_URL || act == A_CODE || act == A_NAME) {
+            int key = act == A_URL ? I18N_FS_SERVER_URL : act == A_CODE ? I18N_FS_DEVICE_CODE : I18N_FS_DEVICE_NAME;
+            String v = tsKeyboard(t(key), false);
+            if (!kbCancelled(v)) {
+                if (act == A_URL) baseUrl = v; else if (act == A_CODE) deviceCode = v; else deviceName = v;
+            }
+            lv_scr_load(scr);
+            paint();
+            continue;
+        }
+        if (baseUrl.length() == 0 || deviceCode.length() == 0) continue;   // nothing to pair yet
+
+        baseUrl.trim();
+        while (baseUrl.endsWith("/")) baseUrl.remove(baseUrl.length() - 1);
+        deviceCode.trim();
+        deviceName.trim();
+
+        fsBaseUrl    = baseUrl;
+        fsDeviceName = deviceName;
+        prefs.begin("config", false);
+        prefs.putString("fsBaseUrl", fsBaseUrl);
+        prefs.putString("fsName",    fsDeviceName);
+        prefs.end();
+
+        lv_obj_t *col; lv_obj_t *wait = lvglCenteredScreen(&col);
+        lvglAddSpinner(col);
+        lvglAddCenteredLabel(col, baseUrl, LVCOL_ACCENT, &gFont14);
+        lv_scr_load(wait);
+        lv_obj_del(scr);
+        { uint32_t t0 = millis(); while (millis() - t0 < 50) { lv_timer_handler(); delay(10); } }
+
+        bool paired = fsRegisterDevice(deviceCode);
+        if (paired) fsSendHeartbeat();
+
+        lv_obj_t *rcol; lv_obj_t *res = lvglCenteredScreen(&rcol);
+        lvglAddStatusBadge(rcol, paired);
+        lvglAddCenteredLabel(rcol, paired ? fsBaseUrl : String(t(I18N_ERROR)), LVCOL_MUTED, &gFont14);
+        lv_scr_load(res); lv_obj_del(wait);
+        { uint32_t t0 = millis(); while (millis() - t0 < (paired ? 1800u : 2400u)) { lv_timer_handler(); delay(30); } }
+        lv_scr_load(lvScreen); lv_obj_del(res);
+        { int16_t dx, dy; uint32_t t0 = millis(); while (tsRead(dx, dy) && millis()-t0 < 800) delay(20); }
+        return;
+    }
+}
+
 // ============================================================================
 // First-boot onboarding — runs once, on the boot after a web-installer flash.
 // ============================================================================
@@ -7556,7 +7682,7 @@ static void runOtaMenu() {
 // LVGL screen. Sub-screens (calibration wizard, hardware test, wifi setup,
 // etc.) are untouched raw-gfx and still called exactly as before.
 static void runSettingsMenu() {
-    enum SettingsAction { SA_NONE, SA_WIFI, SA_FIREBASE, SA_VOLUME, SA_SCREEN, SA_CALIBRATE, SA_LANGUAGE, SA_HARDWARE, SA_LAN, SA_UPDATE, SA_REBOOT, SA_POWEROFF, SA_FACTORY, SA_BACK };
+    enum SettingsAction { SA_NONE, SA_WIFI, SA_FIREBASE, SA_FILAMENT_STUDIO, SA_VOLUME, SA_SCREEN, SA_CALIBRATE, SA_LANGUAGE, SA_HARDWARE, SA_LAN, SA_UPDATE, SA_REBOOT, SA_POWEROFF, SA_FACTORY, SA_BACK };
     static SettingsAction sAction;
     lv_obj_t *prevScr = nullptr;
     lv_coord_t savedScrollY = 0;   // survives sub-screen round-trips, not menu exits
@@ -7808,6 +7934,13 @@ static void runSettingsMenu() {
                 firebaseAuth ? LVCOL_GREEN : (accountPending ? LVCOL_ACCENT : LVCOL_RED),
                 t(I18N_ACCOUNT), fbVal, SA_FIREBASE);
 
+        bool fsReady = (fsBaseUrl.length() > 0 && fsDeviceToken.length() > 0);
+        String fsVal = fsReady
+            ? (fsDeviceName.length() ? fsDeviceName : String("OK"))
+            : String(t(I18N_FS_NOT_PAIRED));
+        makeRow(CI_LAN, nullptr, fsReady ? LVCOL_GREEN : LVCOL_MUTED,
+                "Filament Studio", fsVal, SA_FILAMENT_STUDIO);
+
         String volVal = gMute ? String(t(I18N_MUTE)) : (String((int)gVolume) + "%");
         makeRow(CI_GLYPH, gMute ? LV_SYMBOL_MUTE : LV_SYMBOL_VOLUME_MAX,
                 gMute ? LVCOL_RED : LVCOL_TEXT, t(I18N_VOLUME), volVal, SA_VOLUME);
@@ -8042,6 +8175,7 @@ static void runSettingsMenu() {
                     if (runSignInForm()) firebaseAuth = true;
                 }
                 break;
+            case SA_FILAMENT_STUDIO: runFilamentStudioForm(); break;
             case SA_VOLUME:     runVolumeSettings();     break;
             case SA_SCREEN:     runScreenSettings();     break;
             case SA_CALIBRATE:
@@ -15037,9 +15171,17 @@ static void lvglBuildMainScreen() {
     lv_obj_align(topCenterRow, LV_ALIGN_TOP_MID, 0, 6);
     lv_obj_clear_flag(topCenterRow, LV_OBJ_FLAG_SCROLLABLE);
 
+    // Operator's own logo, flanking the title on both sides -- just two more
+    // children of the same centering flex row, no manual positioning needed.
+    lv_obj_t *titleLogoLeft = lv_img_create(topCenterRow);
+    lv_img_set_src(titleLogoLeft, &gTitleLogoDsc);
+
     lvNameLabel = lv_label_create(topCenterRow);
     lv_obj_set_style_text_color(lvNameLabel, LVCOL_MAIN_ACCENT, 0);
     lv_obj_set_style_text_font(lvNameLabel, &gFont20, 0);
+
+    lv_obj_t *titleLogoRight = lv_img_create(topCenterRow);
+    lv_img_set_src(titleLogoRight, &gTitleLogoDsc);
 
     // ---- Top-right: compact status icons (battery/wifi/cloud/volume), self-sizing row ----
     lv_obj_t *statusRow = lv_obj_create(lvScreen);
