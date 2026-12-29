@@ -17,32 +17,32 @@
 //   ---------------------------------------------------- -----------
 //   HARDWARE CONFIGURATION                                 259-  452
 //   OTA CONFIGURATION                                      453-  485
-//   FORWARD DECLARATIONS                                   486-  790
-//   WEIGHT ROUNDING                                        791-  823
-//   GLOBAL OBJECTS                                         824- 1749
-//   CONFIGURATION VARIABLES                               1750- 2179
-//   OLED DISPLAY                                          2180- 2967
-//   CLOUD PARSING                                         2968- 2982
-//   WIFI SETUP                                            2983- 8173
-//   LITTLEFS                                              8174- 8473
-//   FIREBASE AUTHENTICATION                               8474-10156
-//   WEBSOCKET                                            10157-10183
-//   CLOUD WORKER TASK  (non-blocking Firestore on core 0) 10184-10318
-//   UNIFIED WS FRAME BUILDER                             10319-10443
-//   WEIGHT FILTER HELPERS                                10444-10458
-//   POST-SEND STATE RESET (shared by all send paths)     10459-10479
-//   SHARED WEIGHT PUSH HANDLER (used by /api/weight and /api/push-weight) 10480-10583
-//   WEB SERVER                                           10584-11612
-//   CLOUD COMMUNICATION                                  11613-11795
-//   WEIGH WORKFLOW  (IDLE → SCANNING → STABLE_WAIT → SENDING) 11796-12303
-//   mDNS                                                 12304-12341
-//   SCALE                                                12342-12512
-//   ES8311 codec beep (I2S slave mode, Wire I2C @ 0x18)  12513-12630
-//   RFID                                                 12631-13713
-//   OTA — Over-the-air firmware + filesystem update    13714-14393
-//   LVGL bridge + main weigh screen                      14394-15333
-//   Remote live view: the screen out, taps back in       15334-16183
-//   SETUP & LOOP                                         16184-17469
+//   FORWARD DECLARATIONS                                   486-  796
+//   WEIGHT ROUNDING                                        797-  829
+//   GLOBAL OBJECTS                                         830- 1769
+//   CONFIGURATION VARIABLES                               1770- 2212
+//   OLED DISPLAY                                          2213- 3004
+//   CLOUD PARSING                                         3005- 3019
+//   WIFI SETUP                                            3020- 8210
+//   LITTLEFS                                              8211- 8510
+//   FIREBASE AUTHENTICATION                               8511-10193
+//   WEBSOCKET                                            10194-10220
+//   CLOUD WORKER TASK  (non-blocking Firestore on core 0) 10221-10355
+//   UNIFIED WS FRAME BUILDER                             10356-10480
+//   WEIGHT FILTER HELPERS                                10481-10495
+//   POST-SEND STATE RESET (shared by all send paths)     10496-10516
+//   SHARED WEIGHT PUSH HANDLER (used by /api/weight and /api/push-weight) 10517-10620
+//   WEB SERVER                                           10621-11736
+//   CLOUD COMMUNICATION                                  11737-12093
+//   WEIGH WORKFLOW  (IDLE → SCANNING → STABLE_WAIT → SENDING) 12094-12601
+//   mDNS                                                 12602-12639
+//   SCALE                                                12640-12810
+//   ES8311 codec beep (I2S slave mode, Wire I2C @ 0x18)  12811-12928
+//   RFID                                                 12929-14024
+//   OTA — Over-the-air firmware + filesystem update    14025-14704
+//   LVGL bridge + main weigh screen                      14705-15821
+//   Remote live view: the screen out, taps back in       15822-16671
+//   SETUP & LOOP                                         16672-17971
 //
 //   To regenerate:  bash scripts/update_toc.sh
 // --- TOC END -----------------------------------------------
@@ -455,7 +455,7 @@ const char* TIGERTAG_FIREBASE_WEB_API_KEY = "AIzaSyCkxPTs_Cv0KVLqsZj-UKWWqIY0Otf
 
 // Embedded build identity — exposed via /api/status and the heartbeat so the
 // app/Studio can compare against the latest published version.json.
-#define TIGERSCALE_FW_VERSION  "3.14.0"
+#define TIGERSCALE_FW_VERSION  "3.15.0"
 
 // Which board this binary was built for, as it appears on the silkscreen. The
 // published manifest keys its per-board firmware entries by exactly this
@@ -503,6 +503,10 @@ static void rfidSelectReader(uint8_t which);
 static bool initPN532Reader(PN532Reader &reader, uint8_t ssPin, uint8_t rstPin, const char *label);
 static void normalizeRfidHwConfig();
 bool pushWeightToCloud(float w);
+bool pushWeightToFilamentStudio(const String& uid, float w);
+bool fsReportRfidResult(const String& uid, long spoolId);
+bool fsRegisterDevice(const String& deviceCode);
+bool fsSendHeartbeat();
 bool hasAnyDetectedUid();
 bool hasTwoDifferentDetectedUids();
 bool processAutoTare(float weight);
@@ -547,6 +551,8 @@ static bool tsNumericInput(const char* prompt, String &val, int minVal = 0, int 
 static bool runCalibrationWizard();   // true = a calibration was saved
 static void runLanguageSettings(bool firstBoot = false);
 static void lvglBuildMainScreen();
+static void lvglOpenEmptyWeighScreen();
+static void lvglUpdateEmptyWeighScreen(float weight);
 static void runFirstBootOnboarding();
 static void runVolumeSettings();
 static void drawCalibrateIcon(int16_t cx, int16_t cy, int16_t r, uint16_t color, uint16_t bg);
@@ -885,6 +891,12 @@ Arduino_Canvas *gfx = new Arduino_Canvas(320, 480, panel, 0, 0, ROTATION);
 #define LVCOL_MUTED  lv_color_hex(0x8A93A6)
 #define LVCOL_FAINT  lv_color_hex(0x565D6D)
 #define LVCOL_ACCENT lv_color_hex(0x2F7FFF)
+// Main-screen-only accent, per Frank's approved mockup (dark + neon yellow).
+// Deliberately its own constant, not a redefinition of LVCOL_TEXT: that macro
+// is used everywhere (settings menus, calibration wizard, OTA screens, …),
+// and this is a restyle of the main weigh screen's own content labels only —
+// see lvglBuildMainScreen()/lvglUpdateMainScreen() for which labels use it.
+#define LVCOL_MAIN_ACCENT lv_color_hex(0xE8FF00)
 #define LVCOL_RED    lv_color_hex(0xE24B4A)
 #define LVCOL_GREEN  lv_color_hex(0x3BA55D)
 #define LVCOL_YELLOW lv_color_hex(0xF2B705)
@@ -1090,6 +1102,14 @@ static void lvglReportFontProbe() {
 
 
 static lv_obj_t *lvScreen = nullptr; // main weigh-screen LVGL object
+
+// Empty-spool weigh screen: built fresh on each swipe-in, deleted on the way
+// back out, same "temporary screen" idiom the settings submenus already use
+// elsewhere in this file (lvScreen itself is never deleted). Display-only --
+// nothing here is saved or sent anywhere, it only reads the live cell value.
+static lv_obj_t *lvEmptyWeighScreen      = nullptr;
+static lv_obj_t *lvEmptyWeighValueLabel  = nullptr;
+static bool      gEmptyWeighScreenActive = false;
 
 HX711 scale;
 
@@ -1759,6 +1779,19 @@ String   firebaseUid          = "";
 uint32_t firebaseTokenMs      = 0;
 bool     firebaseAuth         = false;
 uint32_t lastFbBroadcastMs    = 0;
+
+// Filament Studio integration (standalone backend, no Firebase/TigerTag cloud
+// involved). fsBaseUrl empty = feature off, existing Firebase path unchanged.
+// fsDeviceToken is the opaque "dev.<id>.<secret>" string Filament Studio hands
+// out on /api/v1/devices/register; stored once, sent back as
+// "Authorization: Device <token>" on every later call (same scheme as the
+// FilaMan scale already proven against this same backend).
+String   fsBaseUrl       = "";
+String   fsDeviceToken   = "";
+String   fsDeviceName    = "";
+long     fsPendingWriteSpoolId = 0; // >0 while the next tag read should be reported
+                                     // to Filament Studio's rfid-result endpoint
+                                     // instead of the normal metadata lookup
 float    calibrationFactor  = 406.0f;
 float    currentWeight      = 0.0f;
 String   lastUID    = "";
@@ -2681,7 +2714,11 @@ void displayWeightWithState(float weight, const String& uid, OledState state) {
     // is kept intact and unused as an easy fallback (flip gUseLvglMainScreen
     // to false to revert without touching any call site).
     if (gUseLvglMainScreen) {
-        lvglUpdateMainScreen(weight, uid, state);
+        if (gEmptyWeighScreenActive) {
+            lvglUpdateEmptyWeighScreen(weight);
+        } else {
+            lvglUpdateMainScreen(weight, uid, state);
+        }
         return;
     }
 
@@ -11025,6 +11062,93 @@ void setupWebServer() {
         }
     );
 
+    // ---- Filament Studio pairing (standalone backend, no Firebase/TigerTag
+    // cloud) ----------------------------------------------------------------
+    // GET returns the current config (never the token itself — it's an opaque
+    // bearer secret, same treatment as firebasePassword never being echoed
+    // back). POST {base_url, device_code, device_name} stores base_url/
+    // device_name and runs fsRegisterDevice() once to exchange device_code
+    // for a token (fsRegisterDevice stores the token itself on success).
+    server.on("/api/filament-studio/status", HTTP_GET, [](AsyncWebServerRequest *request){
+        char buf[256];
+        snprintf(buf, sizeof(buf),
+                 "{\"configured\":%s,\"paired\":%s,\"baseUrl\":\"%s\",\"deviceName\":\"%s\"}",
+                 fsBaseUrl.length()     ? "true" : "false",
+                 fsDeviceToken.length() ? "true" : "false",
+                 fsBaseUrl.c_str(), fsDeviceName.c_str());
+        request->send(200, "application/json", buf);
+    });
+
+    server.on("/api/filament-studio/pair", HTTP_POST, [](AsyncWebServerRequest *request){}, NULL,
+        [](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total){
+            StaticJsonDocument<256> doc;
+            if (deserializeJson(doc, data, len)) {
+                request->send(400, "application/json",
+                              "{\"success\":false,\"error\":\"bad json\"}"); return;
+            }
+            String baseUrl    = doc["base_url"]    | "";
+            String deviceCode = doc["device_code"] | "";
+            String deviceName = doc["device_name"] | "";
+            baseUrl.trim(); deviceCode.trim(); deviceName.trim();
+            // Strip a trailing slash so "…/api/v1/devices/…" never ends up with "//".
+            while (baseUrl.endsWith("/")) baseUrl.remove(baseUrl.length() - 1);
+            if (baseUrl.length() == 0 || deviceCode.length() == 0) {
+                request->send(400, "application/json",
+                              "{\"success\":false,\"error\":\"base_url and device_code required\"}"); return;
+            }
+
+            fsBaseUrl    = baseUrl;
+            fsDeviceName = deviceName;
+            prefs.begin("config", false);
+            prefs.putString("fsBaseUrl", fsBaseUrl);
+            prefs.putString("fsName",    fsDeviceName);
+            prefs.end();
+
+            bool paired = fsRegisterDevice(deviceCode);
+            if (paired) fsSendHeartbeat(); // report our IP right away, don't wait for the next loop tick
+
+            StaticJsonDocument<192> rsp;
+            rsp["success"] = paired;
+            rsp["paired"]  = paired;
+            rsp["baseUrl"] = fsBaseUrl;
+            if (!paired) rsp["error"] = "Gerätecode ungültig oder Server nicht erreichbar";
+            String s; serializeJson(rsp, s);
+            request->send(paired ? 200 : 401, "application/json", s);
+        }
+    );
+
+    server.on("/api/filament-studio/unpair", HTTP_POST, [](AsyncWebServerRequest *request){
+        fsBaseUrl = ""; fsDeviceToken = ""; fsDeviceName = "";
+        prefs.begin("config", false);
+        prefs.remove("fsBaseUrl"); prefs.remove("fsToken"); prefs.remove("fsName");
+        prefs.end();
+        request->send(200, "application/json", "{\"success\":true,\"configured\":false,\"paired\":false}");
+    });
+
+    // ---- Inbound: Filament Studio's own "Tag beschreiben" trigger ---------
+    // Wire-identical to the endpoint a FilaMan scale already exposes for this
+    // (verified against device_control.py trigger_write_tag(): unauthenticated,
+    // same local-network trust model as every other /api/* route on this
+    // firmware, body {"spool_id": <int>}). The next tag read is reported back
+    // via fsReportRfidResult() from inside readTigerTagMetadata() (§24).
+    server.on("/api/v1/rfid/write", HTTP_POST, [](AsyncWebServerRequest *request){}, NULL,
+        [](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total){
+            StaticJsonDocument<128> doc;
+            if (deserializeJson(doc, data, len)) {
+                request->send(400, "application/json",
+                              "{\"success\":false,\"error\":\"bad json\"}"); return;
+            }
+            long spoolId = doc["spool_id"] | 0;
+            if (spoolId <= 0) {
+                request->send(400, "application/json",
+                              "{\"success\":false,\"error\":\"spool_id required\"}"); return;
+            }
+            fsPendingWriteSpoolId = spoolId;
+            Serial.printf("[FilamentStudio] write-tag armed for spool_id=%ld\n", spoolId);
+            request->send(200, "application/json", "{\"success\":true}");
+        }
+    );
+
     #if ENABLE_LEGACY_API_BRIDGE
     // Set TigerTag API key (legacy bridge mode)
     server.on("/api/set-apikey", HTTP_POST, [](AsyncWebServerRequest *request){}, NULL,
@@ -11719,6 +11843,172 @@ static void parseCloudSpoolMeta(const String& resp) {
 }
 #endif
 
+// ---------------------------------------------------------------------------
+// Filament Studio integration (standalone backend, no Firebase/TigerTag cloud
+// involved — see fsBaseUrl above). Wire-compatible with the device protocol
+// Filament Studio already runs successfully against a FilaMan scale:
+// POST {fsBaseUrl}/api/v1/devices/scale/weight, body
+// {"tag_uuid": "<uid lowercase hex>", "measured_weight_g": <raw grams>},
+// header "Authorization: Device <fsDeviceToken>". The response already
+// carries the net weight (server computes it from the spool's own tare —
+// no local container-weight math needed here) plus manufacturer/material/
+// color_hex/location_name/location_slot_label, which this function drops
+// straight into the SAME globals the existing LVGL main screen and legacy
+// raw-gfx renderer already read (gLastManufacturer/gLastMaterial/gLastColor/
+// gLastContainer/gLastRackName/gLastRackPosition) — verified against the
+// real Filament Studio source (filament_studio/app/main.py
+// device_scale_weight(), schemas.py DeviceWeighResponse), not guessed.
+bool pushWeightToFilamentStudio(const String& uid, float w) {
+    if (fsBaseUrl.length() == 0 || fsDeviceToken.length() == 0) {
+        Serial.println("[FilamentStudio] skipped: not paired yet");
+        return false;
+    }
+    if (uid.length() == 0) {
+        Serial.println("[FilamentStudio] skipped: missing UID");
+        return false;
+    }
+
+    HTTPClient http;
+    String url = fsBaseUrl + "/api/v1/devices/scale/weight";
+    if (!http.begin(url)) {
+        Serial.println("[FilamentStudio] http.begin failed");
+        return false;
+    }
+    http.addHeader("Content-Type", "application/json");
+    http.addHeader("Authorization", "Device " + fsDeviceToken);
+
+    String uidLower = uid; uidLower.toLowerCase();
+    StaticJsonDocument<192> payloadDoc;
+    payloadDoc["tag_uuid"] = uidLower;
+    payloadDoc["measured_weight_g"] = w;
+    String payloadStr; serializeJson(payloadDoc, payloadStr);
+
+    int code = http.POST(payloadStr);
+    String resp = http.getString();
+    http.end();
+
+    if (code < 200 || code >= 300) {
+        Serial.printf("[FilamentStudio] scale/weight HTTP %d: %s\n", code, resp.c_str());
+        netLog("[FS] scale/weight error " + String(code));
+        return false;
+    }
+
+    // Flat JSON, all fields optional/nullable (see DeviceWeighResponse) —
+    // 512 bytes is generous for the handful of short strings it carries.
+    DynamicJsonDocument doc(512);
+    if (deserializeJson(doc, resp)) {
+        Serial.println("[FilamentStudio] scale/weight: bad JSON");
+        return false;
+    }
+
+    if (!doc["remaining_weight_g"].isNull()) {
+        gLastNetWeight = doc["remaining_weight_g"].as<float>();
+        gLastNetValid  = true;
+    }
+    const char* mfr = doc["manufacturer"] | nullptr;
+    gLastManufacturer = (mfr && *mfr) ? String(mfr) : "--";
+    const char* mat = doc["material"] | nullptr;
+    gLastMaterial     = (mat && *mat) ? String(mat) : "--";
+    const char* colHex = doc["color_hex"] | nullptr;
+    gLastColor        = (colHex && *colHex) ? String(colHex) : "--";
+    gLastContainer    = doc["spool_tare_g"] | 0.0f;
+    const char* locName = doc["location_name"] | nullptr;
+    gLastRackName     = (locName && *locName) ? String(locName) : "";
+    const char* locSlot = doc["location_slot_label"] | nullptr;
+    gLastRackPosition = (locSlot && *locSlot) ? String(locSlot) : "";
+
+    Serial.printf("[FilamentStudio] uid=%s net=%.1f mfr=%s mat=%s loc=%s/%s\n",
+                  uidLower.c_str(), gLastNetWeight, gLastManufacturer.c_str(),
+                  gLastMaterial.c_str(), gLastRackName.c_str(), gLastRackPosition.c_str());
+    return true;
+}
+
+// Reports the result of a pending "Tag beschreiben" write-tag request (set by
+// the /api/v1/rfid/write handler in §19) back to Filament Studio — same
+// device-auth scheme as above. 1:1 against main.py device_rfid_result() /
+// schemas.py DeviceRfidResultRequest (success/tag_uuid/spool_id).
+bool fsReportRfidResult(const String& uid, long spoolId) {
+    if (fsBaseUrl.length() == 0 || fsDeviceToken.length() == 0) return false;
+
+    HTTPClient http;
+    String url = fsBaseUrl + "/api/v1/devices/rfid-result";
+    if (!http.begin(url)) return false;
+    http.addHeader("Content-Type", "application/json");
+    http.addHeader("Authorization", "Device " + fsDeviceToken);
+
+    String uidLower = uid; uidLower.toLowerCase();
+    StaticJsonDocument<192> payloadDoc;
+    payloadDoc["success"]  = true;
+    payloadDoc["tag_uuid"] = uidLower;
+    payloadDoc["spool_id"] = spoolId;
+    String payloadStr; serializeJson(payloadDoc, payloadStr);
+
+    int code = http.POST(payloadStr);
+    http.end();
+    Serial.printf("[FilamentStudio] rfid-result uid=%s spool_id=%ld HTTP %d\n",
+                  uidLower.c_str(), spoolId, code);
+    netLog("[FS] rfid-result uid=" + uidLower + " spool_id=" + String(spoolId) + " HTTP " + String(code));
+    return code >= 200 && code < 300;
+}
+
+// One-time handshake: exchanges the device code Frank enters in the web
+// config page for a long-lived token, exactly like a FilaMan scale would on
+// first contact (main.py register_device() — X-Device-Code header, no body,
+// returns {"token": "..."}). The token is stored in NVS so this only needs
+// to run again if Frank re-pairs with a different Filament-Studio account.
+bool fsRegisterDevice(const String& deviceCode) {
+    if (fsBaseUrl.length() == 0 || deviceCode.length() == 0) return false;
+
+    HTTPClient http;
+    String url = fsBaseUrl + "/api/v1/devices/register";
+    if (!http.begin(url)) return false;
+    http.addHeader("X-Device-Code", deviceCode);
+
+    int code = http.POST((uint8_t*)nullptr, 0);
+    String resp = http.getString();
+    http.end();
+
+    if (code < 200 || code >= 300) {
+        Serial.printf("[FilamentStudio] register HTTP %d: %s\n", code, resp.c_str());
+        return false;
+    }
+
+    DynamicJsonDocument doc(256);
+    if (deserializeJson(doc, resp)) return false;
+    const char* token = doc["token"] | nullptr;
+    if (!token || !*token) return false;
+
+    fsDeviceToken = String(token);
+    prefs.begin("config", false);
+    prefs.putString("fsToken", fsDeviceToken);
+    prefs.end();
+    Serial.println("[FilamentStudio] paired OK, token stored");
+    return true;
+}
+
+// Reports this scale's current LAN IP so Filament Studio's "Tag
+// beschreiben"/trigger_write_tag() (device_control.py) can reach it directly
+// — mirrors the FilaMan scale's own heartbeat, called from loop() every
+// FS_HEARTBEAT_INTERVAL_MS (§21) once WiFi is up and pairing is configured.
+bool fsSendHeartbeat() {
+    if (fsBaseUrl.length() == 0 || fsDeviceToken.length() == 0) return false;
+    if (!wifiConnected || !WiFi.isConnected()) return false;
+
+    HTTPClient http;
+    String url = fsBaseUrl + "/api/v1/devices/heartbeat";
+    if (!http.begin(url)) return false;
+    http.addHeader("Content-Type", "application/json");
+    http.addHeader("Authorization", "Device " + fsDeviceToken);
+
+    StaticJsonDocument<96> payloadDoc;
+    payloadDoc["ip_address"] = WiFi.localIP().toString();
+    String payloadStr; serializeJson(payloadDoc, payloadStr);
+
+    int code = http.POST(payloadStr);
+    http.end();
+    return code >= 200 && code < 300;
+}
+
 bool pushWeightToCloud(float w) {
     // Use Firestore REST API directly (via updateScaleLastSpool)
     // instead of cloud function (which may not be deployed)
@@ -11726,6 +12016,14 @@ bool pushWeightToCloud(float w) {
     if (lastUID.length() == 0) {
         Serial.println("[AutoPush] skipped: missing UID");
         return false;
+    }
+
+    // Filament Studio mode (fsBaseUrl configured in the web config page):
+    // report straight to it and skip the Firestore path below entirely.
+    // Net weight, brand/material/color and rack location all come back in
+    // one round trip — see pushWeightToFilamentStudio() above.
+    if (fsBaseUrl.length() > 0) {
+        return pushWeightToFilamentStudio(lastUID, w);
     }
 
     // Compute weight_available (net weight per §5 contract)
@@ -13498,6 +13796,19 @@ static bool isLinkedSpoolId(const String& uidHex) {
 }
 
 static void readTigerTagMetadata(PN532Reader &reader, const String& uidHex) {
+    // Pending "Tag beschreiben" request from Filament Studio (set by the
+    // /api/v1/rfid/write handler in §19): this freshly-read tag is the one
+    // Frank just placed to link it to a spool, not a normal weigh-in. Report
+    // it and skip the TigerTag NDEF-page/Firestore metadata lookup below —
+    // Frank's own NTAG215 tags carry no TigerTag pages to read anyway.
+    if (fsPendingWriteSpoolId > 0) {
+        long spoolId = fsPendingWriteSpoolId;
+        fsPendingWriteSpoolId = 0;
+        fsReportRfidResult(uidHex, spoolId);
+        finishRfidSession(reader);
+        return;
+    }
+
     // A linked spool's brand, material and colour live only in its inventory
     // doc, which Studio can change at any time: read it fresh, and fall back
     // to the cache only when Firestore cannot be reached.
@@ -14615,9 +14926,13 @@ static void lvglTareBtnPressEvent(lv_event_t *e) {
     lvglSetTareFlash(true);
 }
 
-static void lvglTareBtnEvent(lv_event_t *e) {
+// The actual tare action, factored out so the empty-spool weigh screen's own
+// Tare button (lvglEmptyWeighTareBtnEvent, further down) can trigger the same
+// zeroing without duplicating it -- that screen has no flash-feedback state
+// machine of its own, just the default LVGL pressed-state styling on its
+// button, so it only needs this part, not lvglTareBtnEvent()'s flash timing.
+static void performTare() {
     Serial.println("[BTN] Tare button tapped (LVGL)");
-    gTareFlashUntilMs = millis() + TARE_FLASH_MS;   // hold it past the release
     scale.tare();
     autoTarePending = false;
     autoTareStableSinceMs = 0;
@@ -14626,6 +14941,11 @@ static void lvglTareBtnEvent(lv_event_t *e) {
     prefs.putFloat("tareFactor", offset);
     prefs.end();
     Serial.printf("[TARE] Manual tare saved: %f\n", offset);
+}
+
+static void lvglTareBtnEvent(lv_event_t *e) {
+    gTareFlashUntilMs = millis() + TARE_FLASH_MS;   // hold it past the release
+    performTare();
 }
 
 // runSettingsMenu() blocks by pumping its own lv_timer_handler() loop while
@@ -14643,6 +14963,22 @@ static volatile bool gSettingsRequested = false;
 static void lvglSettingsBtnEvent(lv_event_t *e) {
     Serial.println("[BTN] Settings button pressed (LVGL)");
     gSettingsRequested = true;
+}
+
+// Swipe right anywhere on the main screen opens the empty-spool weigh screen
+// (lvglOpenEmptyWeighScreen(), defined further down, right after
+// lvglUpdateMainScreen()). lv_indev_get_gesture_dir() reports the direction
+// the finger moved. Gesture bubbling from a child up to the screen is opt-in
+// per object in LVGL (LV_OBJ_FLAG_GESTURE_BUBBLE, off by default) and the
+// main screen's cards cover virtually all of it, so this same callback gets
+// attached not just to lvScreen but to each of its direct children too, at
+// the end of lvglBuildMainScreen() below -- whichever one the swipe actually
+// starts on fires it directly, no bubbling needed.
+static void lvglMainScreenGestureEvent(lv_event_t *e) {
+    lv_indev_t *indev = lv_indev_get_act();
+    if (!indev) return;
+    if (lv_indev_get_gesture_dir(indev) != LV_DIR_RIGHT) return;
+    lvglOpenEmptyWeighScreen();
 }
 
 static void lvglBuildMainScreen() {
@@ -14695,7 +15031,7 @@ static void lvglBuildMainScreen() {
     lv_obj_clear_flag(topCenterRow, LV_OBJ_FLAG_SCROLLABLE);
 
     lvNameLabel = lv_label_create(topCenterRow);
-    lv_obj_set_style_text_color(lvNameLabel, LVCOL_TEXT, 0);
+    lv_obj_set_style_text_color(lvNameLabel, LVCOL_MAIN_ACCENT, 0);
     lv_obj_set_style_text_font(lvNameLabel, &gFont20, 0);
 
     // ---- Top-right: compact status icons (battery/wifi/cloud/volume), self-sizing row ----
@@ -14876,7 +15212,7 @@ static void lvglBuildMainScreen() {
     lv_obj_clear_flag(lvPairBar, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
 
     lvWeightLabel = lv_label_create(mainCard);
-    lv_obj_set_style_text_color(lvWeightLabel, LVCOL_TEXT, 0);
+    lv_obj_set_style_text_color(lvWeightLabel, LVCOL_MAIN_ACCENT, 0);
     lv_obj_set_style_text_font(lvWeightLabel, &lv_font_montserrat_40, 0);
     // Centered across the whole left zone (0..vdiv at x=230) so it stays
     // centered whether the reading is "0 g" or up to 4 digits, e.g. "1234 g".
@@ -14914,7 +15250,7 @@ static void lvglBuildMainScreen() {
     lv_obj_clear_flag(lvBrandCircle, LV_OBJ_FLAG_SCROLLABLE);
 
     lvBrandLabel = lv_label_create(brandRow);
-    lv_obj_set_style_text_color(lvBrandLabel, LVCOL_TEXT, 0);
+    lv_obj_set_style_text_color(lvBrandLabel, LVCOL_MAIN_ACCENT, 0);
     lv_obj_set_style_text_font(lvBrandLabel, &gFont20, 0);
     // Ellipsis, not amputation: "PLA High Speed" used to become "PLA High S"
     // via a hard substring(0,10). max_width keeps short names content-sized.
@@ -14942,7 +15278,7 @@ static void lvglBuildMainScreen() {
     lv_obj_set_style_text_color(lvContainerLabel, LVCOL_MUTED, 0);
     lv_obj_set_pos(lvContainerLabel, RCOL_X, 14);
     lvContainerValue = lv_label_create(mainCard);
-    lv_obj_set_style_text_color(lvContainerValue, LVCOL_TEXT, 0);
+    lv_obj_set_style_text_color(lvContainerValue, LVCOL_MAIN_ACCENT, 0);
     lv_obj_set_pos(lvContainerValue, RCOL_X + RVAL_X, 14);
 
     lvFilamentLabel = lv_label_create(mainCard);
@@ -14950,7 +15286,7 @@ static void lvglBuildMainScreen() {
     lv_obj_set_style_text_color(lvFilamentLabel, LVCOL_MUTED, 0);
     lv_obj_set_pos(lvFilamentLabel, RCOL_X, 40);
     lvFilamentValue = lv_label_create(mainCard);
-    lv_obj_set_style_text_color(lvFilamentValue, LVCOL_TEXT, 0);
+    lv_obj_set_style_text_color(lvFilamentValue, LVCOL_MAIN_ACCENT, 0);
     lv_obj_set_pos(lvFilamentValue, RCOL_X + RVAL_X, 40);
 
     lv_obj_t *hdiv = lv_obj_create(mainCard);
@@ -14968,7 +15304,7 @@ static void lvglBuildMainScreen() {
     lv_obj_set_style_text_color(homeIcon, LVCOL_MUTED, 0);
     lv_obj_set_pos(homeIcon, RCOL_X, 80);
     lvRackNameLabel = lv_label_create(mainCard);
-    lv_obj_set_style_text_color(lvRackNameLabel, LVCOL_TEXT, 0);
+    lv_obj_set_style_text_color(lvRackNameLabel, LVCOL_MAIN_ACCENT, 0);
     lv_label_set_long_mode(lvRackNameLabel, LV_LABEL_LONG_CLIP);
     lv_obj_set_width(lvRackNameLabel, 150);
     lv_obj_set_pos(lvRackNameLabel, RCOL_X + 24, 80);
@@ -14978,7 +15314,7 @@ static void lvglBuildMainScreen() {
     lv_obj_set_style_text_color(posIcon, LVCOL_MUTED, 0);
     lv_obj_set_pos(posIcon, RCOL_X, 108);
     lvPositionLabel = lv_label_create(mainCard);
-    lv_obj_set_style_text_color(lvPositionLabel, LVCOL_TEXT, 0);
+    lv_obj_set_style_text_color(lvPositionLabel, LVCOL_MAIN_ACCENT, 0);
     lv_obj_set_pos(lvPositionLabel, RCOL_X + 24, 108);
 
     // ---- Bottom: 2 buttons spanning the full card width -- Tare (2/3) + Settings (1/3).
@@ -15031,14 +15367,14 @@ static void lvglBuildMainScreen() {
     // lying data; rejected — see docs/reviews/2026-08-08-ui-ux-tactile.md.)
     lv_obj_t *tareValueLabel = lv_label_create(tareCol);
     lv_label_set_text(tareValueLabel, "0.0");
-    lv_obj_set_style_text_color(tareValueLabel, LVCOL_TEXT, 0);
+    lv_obj_set_style_text_color(tareValueLabel, LVCOL_MAIN_ACCENT, 0);
     lv_obj_set_style_text_font(tareValueLabel, &lv_font_montserrat_28, 0);
     lvTareCaption = lv_label_create(tareCol);
     lv_label_set_text(lvTareCaption, t(I18N_TARE));
     // White at 16 rather than muted grey at 14. A Han character carries several
     // strokes in the space a Latin letter uses for one, so the grey that read
     // fine under "TARE" turns into a smudge under a translated caption.
-    lv_obj_set_style_text_color(lvTareCaption, LVCOL_TEXT, 0);
+    lv_obj_set_style_text_color(lvTareCaption, LVCOL_MAIN_ACCENT, 0);
     lv_obj_set_style_text_font(lvTareCaption, &gFont16, 0);
 
     lv_obj_t *settingsBtn = lv_btn_create(lvScreen);
@@ -15060,12 +15396,23 @@ static void lvglBuildMainScreen() {
     lv_obj_clear_flag(settingsCol, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_t *gearLabel = lv_label_create(settingsCol);
     lv_label_set_text(gearLabel, LV_SYMBOL_SETTINGS);
-    lv_obj_set_style_text_color(gearLabel, LVCOL_TEXT, 0);
+    lv_obj_set_style_text_color(gearLabel, LVCOL_MAIN_ACCENT, 0);
     lv_obj_set_style_text_font(gearLabel, &lv_font_montserrat_28, 0);
     lvSettingsCaption = lv_label_create(settingsCol);
     lv_label_set_text(lvSettingsCaption, t(I18N_SETTINGS));
-    lv_obj_set_style_text_color(lvSettingsCaption, LVCOL_TEXT, 0);
+    lv_obj_set_style_text_color(lvSettingsCaption, LVCOL_MAIN_ACCENT, 0);
     lv_obj_set_style_text_font(lvSettingsCaption, &gFont16, 0);
+
+    // See lvglMainScreenGestureEvent()'s comment: attached to the screen and
+    // to every one of its direct children, since bubbling alone would miss a
+    // swipe that starts on top of one of these.
+    lv_obj_add_event_cb(lvScreen, lvglMainScreenGestureEvent, LV_EVENT_GESTURE, nullptr);
+    lv_obj_add_event_cb(lvBadgeBox, lvglMainScreenGestureEvent, LV_EVENT_GESTURE, nullptr);
+    lv_obj_add_event_cb(topCenterRow, lvglMainScreenGestureEvent, LV_EVENT_GESTURE, nullptr);
+    lv_obj_add_event_cb(statusRow, lvglMainScreenGestureEvent, LV_EVENT_GESTURE, nullptr);
+    lv_obj_add_event_cb(mainCard, lvglMainScreenGestureEvent, LV_EVENT_GESTURE, nullptr);
+    lv_obj_add_event_cb(tareBtn, lvglMainScreenGestureEvent, LV_EVENT_GESTURE, nullptr);
+    lv_obj_add_event_cb(settingsBtn, lvglMainScreenGestureEvent, LV_EVENT_GESTURE, nullptr);
 
     lv_scr_load(lvScreen);
 }
@@ -15194,7 +15541,12 @@ static void lvglUpdateMainScreen(float weight, const String& uid, OledState stat
     }
 
     // ---- Account name ----
-    String scaleName = (firebaseAuth && firebaseDisplayName.length()) ? firebaseDisplayName : "Tiger Scale";
+    // Filament Studio mode has no Firebase account to read a display name
+    // from, so fsDeviceName (set once in the web config page) is its own
+    // fallback rung, ahead of the generic "Tiger Scale" default.
+    String scaleName = (firebaseAuth && firebaseDisplayName.length()) ? firebaseDisplayName
+                      : fsDeviceName.length() ? fsDeviceName
+                      : "Tiger Scale";
     lv_label_set_text(lvNameLabel, scaleName.c_str());
 
     // ---- Brand/material card ----
@@ -15328,6 +15680,142 @@ static void lvglUpdateMainScreen(float weight, const String& uid, OledState stat
         lv_obj_set_style_bg_color(lvCloudDome2, cloudCol, 0);
         lv_obj_set_style_bg_color(lvCloudBase, cloudCol, 0);
     }
+}
+
+// ----------------------------------------------------------------------------
+// Empty-spool weigh screen — reached with a swipe right from the main weigh
+// screen, left to go back. Display-only: shows the live cell reading to two
+// decimal places (precise enough to tell two near-empty spools apart; the
+// main screen stays whole grams, that's unchanged) and a Tare button. Nothing
+// here is saved or sent anywhere — see lvglOpenEmptyWeighScreen()'s comment on
+// why this is a plain reading, not a new weigh workflow.
+// ----------------------------------------------------------------------------
+
+static void lvglCloseEmptyWeighScreen() {
+    if (!gEmptyWeighScreenActive) return;
+    gEmptyWeighScreenActive = false;
+    lv_scr_load(lvScreen);
+    if (lvEmptyWeighScreen) { lv_obj_del(lvEmptyWeighScreen); lvEmptyWeighScreen = nullptr; }
+    lvEmptyWeighValueLabel = nullptr;
+}
+
+// Same lv_indev_get_gesture_dir() approach as lvglMainScreenGestureEvent()
+// above (see its comment for why the callback is attached in more than one
+// place) — swipe left here goes back to the main screen.
+static void lvglEmptyWeighGestureEvent(lv_event_t *e) {
+    lv_indev_t *indev = lv_indev_get_act();
+    if (!indev) return;
+    if (lv_indev_get_gesture_dir(indev) != LV_DIR_LEFT) return;
+    lvglCloseEmptyWeighScreen();
+}
+
+static void lvglEmptyWeighTareBtnEvent(lv_event_t *e) {
+    performTare();
+}
+
+// Built fresh on every swipe-in and deleted on the way back out (same
+// "temporary screen" idiom wifiTouchConfigure() already uses for its
+// connecting/result screens) rather than kept around permanently like
+// lvScreen — it has no state of its own to preserve between visits.
+//
+// Deliberately just a reading: no "save"/"assign to spool" step. Frank only
+// wants a quick second opinion on an empty spool's weight (e.g. to confirm
+// Filament Studio's stored tare for that spool model still looks right) —
+// not a second way to set it. If a future ask needs it to write that value
+// somewhere, that's new scope, not this screen with a button added.
+static void lvglOpenEmptyWeighScreen() {
+    if (gEmptyWeighScreenActive) return;
+
+    lv_obj_t *scr = lv_obj_create(nullptr);
+    lv_obj_set_style_bg_color(scr, LVCOL_BG, 0);
+    lv_obj_set_style_border_width(scr, 0, 0);
+    lv_obj_set_style_pad_all(scr, 0, 0);
+    lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *titleCol = lv_obj_create(scr);
+    lv_obj_remove_style_all(titleCol);
+    lv_obj_set_size(titleCol, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(titleCol, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(titleCol, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(titleCol, 2, 0);
+    lv_obj_align(titleCol, LV_ALIGN_TOP_MID, 0, 8);
+    lv_obj_clear_flag(titleCol, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(titleCol, LV_OBJ_FLAG_CLICKABLE);
+
+    // Same name fallback chain as the main screen's title (lvNameLabel in
+    // lvglBuildMainScreen()): firebaseDisplayName, then fsDeviceName, then
+    // the generic default.
+    lv_obj_t *titleLabel = lv_label_create(titleCol);
+    String scaleName = (firebaseAuth && firebaseDisplayName.length()) ? firebaseDisplayName
+                      : fsDeviceName.length() ? fsDeviceName
+                      : "Tiger Scale";
+    lv_label_set_text(titleLabel, scaleName.c_str());
+    lv_obj_set_style_text_color(titleLabel, LVCOL_MAIN_ACCENT, 0);
+    lv_obj_set_style_text_font(titleLabel, &gFont20, 0);
+
+    lv_obj_t *subtitleLabel = lv_label_create(titleCol);
+    lv_label_set_text(subtitleLabel, t(I18N_EMPTY_SPOOL_TITLE));
+    lv_obj_set_style_text_color(subtitleLabel, LVCOL_MUTED, 0);
+    lv_obj_set_style_text_font(subtitleLabel, &gFont14, 0);
+
+    lv_obj_t *card = lv_obj_create(scr);
+    lv_obj_set_style_bg_color(card, LVCOL_CARD, 0);
+    lv_obj_set_style_border_color(card, LVCOL_BORDER, 0);
+    lv_obj_set_style_border_width(card, 1, 0);
+    lv_obj_set_style_radius(card, 14, 0);
+    lv_obj_set_size(card, 440, 160);
+    lv_obj_align(card, LV_ALIGN_TOP_MID, 0, 70);
+    lv_obj_clear_flag(card, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(card, LV_OBJ_FLAG_CLICKABLE);
+
+    lvEmptyWeighValueLabel = lv_label_create(card);
+    lv_label_set_text(lvEmptyWeighValueLabel, "-- g");
+    lv_obj_set_style_text_color(lvEmptyWeighValueLabel, LVCOL_MAIN_ACCENT, 0);
+    lv_obj_set_style_text_font(lvEmptyWeighValueLabel, &lv_font_montserrat_40, 0);
+    lv_obj_align(lvEmptyWeighValueLabel, LV_ALIGN_TOP_MID, 0, 28);
+
+    lv_obj_t *promptLabel = lv_label_create(card);
+    lv_label_set_text(promptLabel, t(I18N_EMPTY_SPOOL_PROMPT));
+    lv_obj_set_style_text_color(promptLabel, LVCOL_MUTED, 0);
+    lv_obj_set_style_text_font(promptLabel, &gFont14, 0);
+    lv_obj_align(promptLabel, LV_ALIGN_BOTTOM_MID, 0, -14);
+
+    lv_obj_t *tareBtn2 = lv_btn_create(scr);
+    lv_obj_set_size(tareBtn2, 440, 60);
+    lv_obj_align(tareBtn2, LV_ALIGN_BOTTOM_MID, 0, -20);
+    lv_obj_set_style_bg_color(tareBtn2, LVCOL_CARD, 0);
+    lv_obj_set_style_border_color(tareBtn2, LVCOL_BORDER, 0);
+    lv_obj_set_style_border_width(tareBtn2, 1, 0);
+    lv_obj_set_style_radius(tareBtn2, 14, 0);
+    lv_obj_set_style_shadow_width(tareBtn2, 0, 0);
+    lv_obj_add_event_cb(tareBtn2, lvglEmptyWeighTareBtnEvent, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *tareLbl2 = lv_label_create(tareBtn2);
+    lv_label_set_text(tareLbl2, t(I18N_TARE));
+    lv_obj_set_style_text_color(tareLbl2, LVCOL_MAIN_ACCENT, 0);
+    lv_obj_set_style_text_font(tareLbl2, &gFont16, 0);
+    lv_obj_center(tareLbl2);
+
+    // Gesture bubbling is opt-in per object in LVGL (LV_OBJ_FLAG_GESTURE_BUBBLE,
+    // off by default) and the card/button above cover virtually the whole
+    // screen, so the swipe-back listener goes on the screen itself and on
+    // every one of its direct children rather than relying on bubbling.
+    lv_obj_add_event_cb(scr, lvglEmptyWeighGestureEvent, LV_EVENT_GESTURE, nullptr);
+    lv_obj_add_event_cb(titleCol, lvglEmptyWeighGestureEvent, LV_EVENT_GESTURE, nullptr);
+    lv_obj_add_event_cb(card, lvglEmptyWeighGestureEvent, LV_EVENT_GESTURE, nullptr);
+    lv_obj_add_event_cb(tareBtn2, lvglEmptyWeighGestureEvent, LV_EVENT_GESTURE, nullptr);
+
+    lvEmptyWeighScreen = scr;
+    gEmptyWeighScreenActive = true;
+    lv_scr_load(scr);
+}
+
+// Called instead of lvglUpdateMainScreen() from displayWeightWithState()
+// while the empty-weigh screen is the one on screen (see the gUseLvglMainScreen
+// branch there) -- same cadence, just a different, much smaller set of
+// widgets to refresh. Two decimals on purpose, see the block comment above.
+static void lvglUpdateEmptyWeighScreen(float weight) {
+    if (!lvEmptyWeighValueLabel) return;
+    lv_label_set_text_fmt(lvEmptyWeighValueLabel, "%.2f g", weight);
 }
 
 // ============================================================================
@@ -16225,6 +16713,9 @@ void setup() {
     firebasePassword     = prefs.getString("fbPass",        "");
     firebaseRefreshToken = prefs.getString("fbRefresh",     "");
     firebaseUid          = prefs.getString("fbUid",         "");
+    fsBaseUrl            = prefs.getString("fsBaseUrl",     "");
+    fsDeviceToken        = prefs.getString("fsToken",       "");
+    fsDeviceName         = prefs.getString("fsName",        "");
     calibrationFactor    = prefs.getFloat("calFactor", calibrationFactor);
     // No "language" key = factory-fresh NVS = the boot right after a
     // web-installer flash (its merged image wipes NVS; OTA and normal
@@ -16632,6 +17123,17 @@ void loop() {
         if ((millis() - gLastCommandPollMs) >= OTA_COMMAND_POLL_MS) {
             gLastCommandPollMs = millis();
             gOtaPollPending = true;
+        }
+
+        // Filament Studio heartbeat every 60 s, independent of the Firebase
+        // block above (only runs at all once paired — see fsSendHeartbeat()).
+        // Reports our current LAN IP so Filament Studio's "Tag beschreiben"
+        // can reach us directly (device_control.py trigger_write_tag()).
+        static uint32_t lastFsHeartbeatMs = 0;
+        if (fsBaseUrl.length() > 0 && fsDeviceToken.length() > 0
+            && (lastFsHeartbeatMs == 0 || (millis() - lastFsHeartbeatMs) >= 60000UL)) {
+            lastFsHeartbeatMs = millis();
+            fsSendHeartbeat();
         }
     }
 

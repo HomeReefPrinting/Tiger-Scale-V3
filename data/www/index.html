@@ -147,6 +147,35 @@
             </div>
         </div>
 
+        <!-- Filament Studio pairing — fork-specific (standalone backend, see
+             pushWeightToFilamentStudio() in the .ino), not part of upstream's
+             11-language i18n set: this card is only ever shown to this fork's
+             own owner, so it is plain German, untagged, on purpose. -->
+        <div class="card">
+            <div class="card-title collapsible" onclick="toggleSection(this)">
+                🧵 Filament Studio
+            </div>
+            <div class="collapsible-content">
+                <div id="fsPairedView" style="display:none">
+                    <div class="account-row">
+                        <div class="account-info">
+                            <div class="account-label">Verbunden mit</div>
+                            <div class="account-email" id="fsBaseUrlDisplay">—</div>
+                        </div>
+                    </div>
+                    <div class="divider"></div>
+                    <button class="danger" onclick="fsUnpair()">Trennen</button>
+                </div>
+                <div id="fsPairForm">
+                    <input type="text" id="fsBaseUrlInput" placeholder="Server-URL, z.B. http://192.168.1.50:8100">
+                    <input type="text" id="fsDeviceCodeInput" placeholder="Gerätecode (aus Filament Studio → Einstellungen → Geräte)">
+                    <input type="text" id="fsDeviceNameInput" placeholder="Anzeigename (optional, z.B. Des Kaisers 3D Druck)">
+                    <button onclick="fsPair()">Verbinden</button>
+                    <div id="fsPairError" class="error-message" style="display:none"></div>
+                </div>
+            </div>
+        </div>
+
         <!-- Calibration -->
         <div class="card">
             <div class="card-title collapsible" onclick="toggleSection(this)">

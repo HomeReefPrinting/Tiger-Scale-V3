@@ -14,6 +14,10 @@ scaffold's placeholder text.
 
 Nothing yet.
 
+## [v3.15.0](docs/release-notes/v3.15.0.md)
+
+See the release notes for the full entry.
+
 ## [v3.14.0](docs/release-notes/v3.14.0.md)
 
 See the release notes for the full entry.

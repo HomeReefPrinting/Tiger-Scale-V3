@@ -1693,4 +1693,58 @@ window.onload = () => {
             .then(reg => console.log('Service Worker registered'))
             .catch(err => console.log('Service Worker registration failed'));
     }
+
+    fsLoadStatus();
 };
+
+// ========== FILAMENT STUDIO PAIRING (fork-specific, see index.html) ==========
+function fsLoadStatus() {
+    fetch('/api/filament-studio/status')
+        .then(r => r.json())
+        .then(s => {
+            const pairedView = document.getElementById('fsPairedView');
+            const pairForm   = document.getElementById('fsPairForm');
+            if (s.paired) {
+                if (pairedView) pairedView.style.display = '';
+                if (pairForm)   pairForm.style.display   = 'none';
+                const urlEl = document.getElementById('fsBaseUrlDisplay');
+                if (urlEl) setTextIfChanged(urlEl, s.baseUrl || '—');
+            } else {
+                if (pairedView) pairedView.style.display = 'none';
+                if (pairForm)   pairForm.style.display   = '';
+                const urlInput = document.getElementById('fsBaseUrlInput');
+                if (urlInput && s.baseUrl) urlInput.value = s.baseUrl;
+            }
+        })
+        .catch(() => {});
+}
+
+function fsPair() {
+    const baseUrl    = (document.getElementById('fsBaseUrlInput')    || {}).value || '';
+    const deviceCode = (document.getElementById('fsDeviceCodeInput') || {}).value || '';
+    const deviceName = (document.getElementById('fsDeviceNameInput') || {}).value || '';
+    const errEl = document.getElementById('fsPairError');
+    if (errEl) errEl.style.display = 'none';
+
+    fetch('/api/filament-studio/pair', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ base_url: baseUrl, device_code: deviceCode, device_name: deviceName })
+    })
+        .then(r => r.json().then(data => ({ ok: r.ok, data })))
+        .then(({ ok, data }) => {
+            if (ok && data.success) {
+                fsLoadStatus();
+            } else if (errEl) {
+                errEl.textContent = data.error || 'Verbindung fehlgeschlagen';
+                errEl.style.display = '';
+            }
+        })
+        .catch(() => { if (errEl) { errEl.textContent = 'Gerät nicht erreichbar'; errEl.style.display = ''; } });
+}
+
+function fsUnpair() {
+    fetch('/api/filament-studio/unpair', { method: 'POST' })
+        .then(() => fsLoadStatus())
+        .catch(() => {});
+}

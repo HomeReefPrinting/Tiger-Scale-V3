@@ -152,6 +152,9 @@ enum LangKey : uint8_t {
     I18N_RFID_AUTO,
     I18N_RFID_AUTO_HINT,
     I18N_RFID_AUTO_BEST,
+    // Empty-spool weigh screen (swipe-right from the main weigh screen)
+    I18N_EMPTY_SPOOL_TITLE,
+    I18N_EMPTY_SPOOL_PROMPT,
     I18N_COUNT,
 };
 
@@ -282,6 +285,8 @@ static const char* const kStrings[NUM_LANGS][I18N_COUNT] = {
           /* RFID_AUTO       */ "Auto",
           /* RFID_AUTO_HINT  */ "Both readers must be on, with a tagged spool in place.",
           /* RFID_AUTO_BEST  */ "Best level",
+          /* EMPTY_SPOOL_TITLE  */ "Weigh empty spool",
+          /* EMPTY_SPOOL_PROMPT */ "Place empty spool on scale",
     },
     // PT (Brazilian Portuguese — Studio's "pt")
     {
@@ -406,6 +411,8 @@ static const char* const kStrings[NUM_LANGS][I18N_COUNT] = {
           /* RFID_AUTO       */ "Auto",
           /* RFID_AUTO_HINT  */ "Os dois leitores devem estar ativos, com uma bobina etiquetada no lugar.",
           /* RFID_AUTO_BEST  */ "Melhor nível",
+          /* EMPTY_SPOOL_TITLE  */ "Pesar bobina vazia",
+          /* EMPTY_SPOOL_PROMPT */ "Coloque a bobina vazia na balanca",
     },
     // FR
     {
@@ -530,6 +537,8 @@ static const char* const kStrings[NUM_LANGS][I18N_COUNT] = {
           /* RFID_AUTO       */ "Auto",
           /* RFID_AUTO_HINT  */ "Les deux lecteurs doivent être actifs, avec une bobine étiquetée en place.",
           /* RFID_AUTO_BEST  */ "Meilleur niveau",
+          /* EMPTY_SPOOL_TITLE  */ "Peser la bobine vide",
+          /* EMPTY_SPOOL_PROMPT */ "Placez la bobine vide sur la balance",
     },
     // ES
     {
@@ -654,6 +663,8 @@ static const char* const kStrings[NUM_LANGS][I18N_COUNT] = {
           /* RFID_AUTO       */ "Auto",
           /* RFID_AUTO_HINT  */ "Ambos lectores deben estar activos, con una bobina etiquetada colocada.",
           /* RFID_AUTO_BEST  */ "Mejor nivel",
+          /* EMPTY_SPOOL_TITLE  */ "Pesar bobina vacia",
+          /* EMPTY_SPOOL_PROMPT */ "Coloca la bobina vacia en la bascula",
     },
     // DE
     {
@@ -663,7 +674,7 @@ static const char* const kStrings[NUM_LANGS][I18N_COUNT] = {
         /* SENDING         */ "Senden",
         /* SYNCED          */ "Sync!",
         /* ERROR           */ "Fehler",
-        /* CONTAINER       */ "BEHÄLTER",
+        /* CONTAINER       */ "SPULE",
         /* FILAMENT        */ "FILAMENT",
         /* NO_WIFI         */ "Kein WiFi",
         /* TARE            */ "TARA",
@@ -778,6 +789,8 @@ static const char* const kStrings[NUM_LANGS][I18N_COUNT] = {
           /* RFID_AUTO       */ "Auto",
           /* RFID_AUTO_HINT  */ "Beide Leser müssen aktiv sein, mit einer getaggten Spule auf der Waage.",
           /* RFID_AUTO_BEST  */ "Bestes Niveau",
+          /* EMPTY_SPOOL_TITLE  */ "Leerspule wiegen",
+          /* EMPTY_SPOOL_PROMPT */ "Leere Spule auf die Waage legen",
     },
     // ZH (Han characters, not pinyin)
     // The glyphs come from a generated subset font — scripts/make-cjk-font.sh —
@@ -908,6 +921,8 @@ static const char* const kStrings[NUM_LANGS][I18N_COUNT] = {
         /* RFID_AUTO       */ "自动",
         /* RFID_AUTO_HINT  */ "两个读卡器都需启用，并放上带标签的料盘。",
         /* RFID_AUTO_BEST  */ "最佳等级",
+        /* EMPTY_SPOOL_TITLE  */ "称量空料盘",
+        /* EMPTY_SPOOL_PROMPT */ "将空料盘放在秤上",
     },
     // IT
     {
@@ -1032,6 +1047,8 @@ static const char* const kStrings[NUM_LANGS][I18N_COUNT] = {
           /* RFID_AUTO       */ "Auto",
           /* RFID_AUTO_HINT  */ "Entrambi i lettori devono essere attivi, con una bobina etichettata.",
           /* RFID_AUTO_BEST  */ "Livello migliore",
+          /* EMPTY_SPOOL_TITLE  */ "Pesa bobina vuota",
+          /* EMPTY_SPOOL_PROMPT */ "Posiziona la bobina vuota sulla bilancia",
     },
     // PL
     {
@@ -1156,6 +1173,8 @@ static const char* const kStrings[NUM_LANGS][I18N_COUNT] = {
           /* RFID_AUTO       */ "Auto",
           /* RFID_AUTO_HINT  */ "Oba czytniki muszą być aktywne, ze szpulą z tagiem na wadze.",
           /* RFID_AUTO_BEST  */ "Najlepszy poziom",
+          /* EMPTY_SPOOL_TITLE  */ "Zwaz pusta szpule",
+          /* EMPTY_SPOOL_PROMPT */ "Postaw pusta szpule na wadze",
     },
     // PT-PT (European Portuguese — Studio's "pt-pt")
     {
@@ -1280,6 +1299,8 @@ static const char* const kStrings[NUM_LANGS][I18N_COUNT] = {
         /* RFID_AUTO       */ "Auto",
         /* RFID_AUTO_HINT  */ "Os dois leitores têm de estar ativos, com uma bobine etiquetada.",
         /* RFID_AUTO_BEST  */ "Melhor nível",
+        /* EMPTY_SPOOL_TITLE  */ "Pesar a bobine vazia",
+        /* EMPTY_SPOOL_PROMPT */ "Coloque a bobine vazia na balanca",
     },
     // RU (Russian — Studio's "ru")
     {
@@ -1404,6 +1425,8 @@ static const char* const kStrings[NUM_LANGS][I18N_COUNT] = {
         /* RFID_AUTO       */ "Авто",
         /* RFID_AUTO_HINT  */ "Оба считывателя должны быть включены, с меткой на катушке.",
         /* RFID_AUTO_BEST  */ "Лучший уровень",
+        /* EMPTY_SPOOL_TITLE  */ "Взвесить пустую катушку",
+        /* EMPTY_SPOOL_PROMPT */ "Положите пустую катушку на весы",
     },
     // NL (Dutch — Studio's "nl")
     {
@@ -1528,6 +1551,8 @@ static const char* const kStrings[NUM_LANGS][I18N_COUNT] = {
         /* RFID_AUTO       */ "Auto",
         /* RFID_AUTO_HINT  */ "Beide lezers moeten actief zijn, met een spoel met tag erop.",
         /* RFID_AUTO_BEST  */ "Beste niveau",
+        /* EMPTY_SPOOL_TITLE  */ "Lege spoel wegen",
+        /* EMPTY_SPOOL_PROMPT */ "Plaats lege spoel op de weegschaal",
     },
 };
 

@@ -73,65 +73,76 @@ Two gaps and two oddities in that numbering, all deliberate:
 
 | Function | Line | Section |
 |----------|------|---------|
-| `axpRead` | 581 | §3 |
-| `axpChargeState` | 704 | §3 |
-| `axpBatteryLevel` | 716 | §3 |
-| `pollBatteryState` | 643 | §3 |
-| `roundWeight` | 794 | §4 |
-| `applyPN532RfTuning` | 1246 | §5 |
-| `runScreensaver` | 2233 | §7 |
-| `displayWeightWithState` | 2676 | §7 |
-| `tsPollLoop` | 3175 | §9 |
-| `tsBtn` | 3212 | §9 |
-| `tsKeyboard` | 3623 | §9 |
-| `wifiTouchConfigure` | 3996 | §9 |
-| `tsNumericInput` | 4151 | §9 |
-| `runCalibrationWizard` | 4323 | §9 |
-| `runLanguageSettings` | 4825 | §9 |
-| `runHardwareTest` | 5256 | §9 |
-| `lvglAskYesNo` | 5735 | §9 |
-| `runOtaMenu` | 7155 | §9 |
-| `runSettingsMenu` | 7521 | §9 |
-| `setupWiFi` | 8114 | §9 |
-| `setupFileSystem` | 8288 | §10 |
-| `firebaseSignIn` | 8485 | §11 |
-| `fetchApiKeyFromFirestore` | 8571 | §11 |
-| `syncClockFromFirestore` | 8729 | §11 |
-| `readInventoryContainerWeight` | 9142 | §11 |
-| `pushLatestEventToFirestore` | 9843 | §11 |
-| `buildWsFrame` | 10326 | §15 |
-| `resetWeightFilters` | 10447 | §16 |
-| `resetAfterSuccessfulSend` | 10462 | §17 |
-| `handleWeightPushBody` | 10483 | §18 |
-| `setupWebServer` | 10588 | §19 |
-| `sendSingleUidToCloud` | 11616 | §20 |
-| `parseCloudSpoolMeta` | 11672 | §20 |
-| `pushWeightToCloud` | 11722 | §20 |
-| `fetchMetaFromApiByUid` | 11760 | §20 |
-| `handleWeighWorkflow` | 11849 | §21 |
-| `startMDNS` | 12307 | §22 |
-| `setupScale` | 12345 | §23 |
-| `isRapidChange` | 12376 | §23 |
-| `readWeight` | 12412 | §23 |
-| `playSoundTheme` | 12592 | §AUDIO |
-| `rfidSelectReader` | 12784 | §24 |
-| `normalizeRfidHwConfig` | 12838 | §24 |
-| `setupRFID` | 12848 | §24 |
-| `setupServo` | 13064 | §24 |
-| `processAutoTare` | 13078 | §24 |
-| `fetchMetaFromFirestore` | 13398 | §24 |
-| `readTigerTagMetadata` | 13500 | §24 |
-| `pollRFIDReader` | 13589 | §24 |
-| `recoverRFIDReaderIfNeeded` | 13672 | §24 |
-| `isDuplicateRecentUid` | 13692 | §24 |
-| `isUidLatched` | 13696 | §24 |
-| `finishRfidSession` | 13708 | §24 |
-| `otaApply` | 13901 | §25 |
-| `otaFetchLatest` | 14043 | §25 |
-| `lvglBuildMainScreen` | 14648 | §LVGL |
-| `lvglUpdateMainScreen` | 15076 | §LVGL |
-| `setup` | 16203 | §26 |
-| `loop` | 16392 | §26 |
+| `axpRead` | 585 | §3 |
+| `axpChargeState` | 708 | §3 |
+| `axpBatteryLevel` | 720 | §3 |
+| `pollBatteryState` | 647 | §3 |
+| `roundWeight` | 798 | §4 |
+| `applyPN532RfTuning` | 1250 | §5 |
+| `runScreensaver` | 2250 | §7 |
+| `displayWeightWithState` | 2693 | §7 |
+| `tsPollLoop` | 3192 | §9 |
+| `tsBtn` | 3229 | §9 |
+| `tsKeyboard` | 3640 | §9 |
+| `wifiTouchConfigure` | 4013 | §9 |
+| `tsNumericInput` | 4168 | §9 |
+| `runCalibrationWizard` | 4340 | §9 |
+| `runLanguageSettings` | 4842 | §9 |
+| `runHardwareTest` | 5273 | §9 |
+| `lvglAskYesNo` | 5752 | §9 |
+| `runOtaMenu` | 7172 | §9 |
+| `runSettingsMenu` | 7538 | §9 |
+| `setupWiFi` | 8131 | §9 |
+| `setupFileSystem` | 8305 | §10 |
+| `firebaseSignIn` | 8502 | §11 |
+| `fetchApiKeyFromFirestore` | 8588 | §11 |
+| `syncClockFromFirestore` | 8746 | §11 |
+| `readInventoryContainerWeight` | 9159 | §11 |
+| `pushLatestEventToFirestore` | 9860 | §11 |
+| `buildWsFrame` | 10343 | §15 |
+| `resetWeightFilters` | 10464 | §16 |
+| `resetAfterSuccessfulSend` | 10479 | §17 |
+| `handleWeightPushBody` | 10500 | §18 |
+| `setupWebServer` | 10605 | §19 |
+| `pushWeightToFilamentStudio` | 11841 | §20 |
+| `fsReportRfidResult` | 11910 | §20 |
+| `fsRegisterDevice` | 11939 | §20 |
+| `fsSendHeartbeat` | 11973 | §20 |
+| `sendSingleUidToCloud` | 11720 | §20 |
+| `parseCloudSpoolMeta` | 11776 | §20 |
+| `pushWeightToCloud` | 11992 | §20 |
+| `fetchMetaFromApiByUid` | 12038 | §20 |
+| `handleWeighWorkflow` | 12127 | §21 |
+| `startMDNS` | 12585 | §22 |
+| `setupScale` | 12623 | §23 |
+| `isRapidChange` | 12654 | §23 |
+| `readWeight` | 12690 | §23 |
+| `playSoundTheme` | 12870 | §AUDIO |
+| `rfidSelectReader` | 13062 | §24 |
+| `normalizeRfidHwConfig` | 13116 | §24 |
+| `setupRFID` | 13126 | §24 |
+| `setupServo` | 13342 | §24 |
+| `processAutoTare` | 13356 | §24 |
+| `fetchMetaFromFirestore` | 13676 | §24 |
+| `readTigerTagMetadata` | 13778 | §24 |
+| `pollRFIDReader` | 13880 | §24 |
+| `recoverRFIDReaderIfNeeded` | 13963 | §24 |
+| `isDuplicateRecentUid` | 13983 | §24 |
+| `isUidLatched` | 13987 | §24 |
+| `finishRfidSession` | 13999 | §24 |
+| `otaApply` | 14192 | §25 |
+| `otaFetchLatest` | 14334 | §25 |
+| `performTare` | 14934 | §LVGL |
+| `lvglMainScreenGestureEvent` | 14977 | §LVGL |
+| `lvglBuildMainScreen` | 14984 | §LVGL |
+| `lvglUpdateMainScreen` | 15423 | §LVGL |
+| `lvglCloseEmptyWeighScreen` | 15694 | §LVGL |
+| `lvglEmptyWeighGestureEvent` | 15705 | §LVGL |
+| `lvglEmptyWeighTareBtnEvent` | 15712 | §LVGL |
+| `lvglOpenEmptyWeighScreen` | 15726 | §LVGL |
+| `lvglUpdateEmptyWeighScreen` | 15816 | §LVGL |
+| `setup` | 16691 | §26 |
+| `loop` | 16883 | §26 |
 
 ## Landmines — read the note before editing these
 
@@ -140,6 +151,10 @@ a debugging session at least once.
 
 | Function | What you need to know first |
 |----------|------------------------------|
+| `pushWeightToFilamentStudio` | Net weight is **not** recomputed locally (unlike the Firestore path in `pushWeightToCloud`, which calls `computeWeightAvailable`): Filament Studio's own `/api/v1/devices/scale/weight` already subtracts the spool's tare server-side and returns the result in `remaining_weight_g`. Recomputing it here against `gLastContainer` would double-apply the tare the next time `lvglUpdateMainScreen()` reads it. |
+| `readTigerTagMetadata`'s `fsPendingWriteSpoolId` check | Must stay the very first thing in the function, ahead of `isLinkedSpoolId`/the TigerTag NDEF-page read. It consumes the flag and returns early on purpose — Frank's own NTAG215 tags carry no TigerTag pages, so letting the normal path run first would waste a full `dumpTigerTagPages`/`readPages16` round trip (and, worse, a Firestore lookup) on every "Tag beschreiben" placement before ever getting to the part that matters. |
+| `lvglMainScreenGestureEvent` / `lvglEmptyWeighGestureEvent` | Each is attached to its screen **and to every one of that screen's direct top-level children** (`lv_obj_add_event_cb(..., LV_EVENT_GESTURE, ...)`), not just the screen object. `LV_OBJ_FLAG_GESTURE_BUBBLE` is off by default in LVGL, so a swipe starting on top of a card or button never reaches a listener on the screen alone — these two cards cover almost the whole panel, so without this a swipe would only register on the thin strips of bare background between them. Add a new direct child to either screen and forget to wire the callback onto it too, and swiping over that one spot silently does nothing. |
+| `displayWeightWithState`'s `gEmptyWeighScreenActive` branch | Routes every weight update to `lvglUpdateEmptyWeighScreen()` instead of `lvglUpdateMainScreen()` while the empty-weigh screen is open — the main screen's widgets are simply not touched during that time (harmless, since it isn't visible, but also not refreshed: don't go looking for why `lvWeightLabel` looks stale right after swiping back, it catches up on the very next update). |
 | `setupRFID` | RFID transport is a **build-time** choice, never runtime. Building the env that does not match the physical wiring yields firmware that finds no reader and says nothing about why. The bench-verified unit is HSU on a -3.5B board → `-e esp32s3_hsu_b`. The SPI-only `SPI.begin()` inside is guarded for exactly this reason: it used to claim GPIO47/48/41 before `Serial1`/`Serial2` could bind them, so the HSU build transmitted nothing at all. |
 | `handleWeighWorkflow` | The removal-detected reset block captures `gRecentlyRemovedUid1`/`2` and `gRemovalDetectedMs` from `lastUID`/`lastUID2` *just before* clearing them. That is what lets a delayed RFID echo of a tag that was just lifted off be told apart from a genuinely new tag — the fix for the phantom triple-beep on spool removal. Its `WF_IDLE` branch must also keep clearing `lastUID`/`lastUID2`/`lastUIDLeft`/`lastUIDRight` once weight drops below `MIN_WEIGHT_TO_SEND_G`, or the UI stays stuck on "remove material" with an empty scale. |
 | `isDuplicateRecentUid` / `isUidLatched` | The dedup window is 1.5 s and was deliberately never widened. The phantom-beep bug it once seemed related to is handled by the separate, narrower mechanism above, checked only at the `playSoundTheme()` call sites. |
