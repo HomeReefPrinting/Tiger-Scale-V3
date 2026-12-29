@@ -33,16 +33,16 @@
 //   POST-SEND STATE RESET (shared by all send paths)     10630-10650
 //   SHARED WEIGHT PUSH HANDLER (used by /api/weight and /api/push-weight) 10651-10754
 //   WEB SERVER                                           10755-11870
-//   CLOUD COMMUNICATION                                  11871-12227
-//   WEIGH WORKFLOW  (IDLE → SCANNING → STABLE_WAIT → SENDING) 12228-12742
-//   mDNS                                                 12743-12780
-//   SCALE                                                12781-12951
-//   ES8311 codec beep (I2S slave mode, Wire I2C @ 0x18)  12952-13069
-//   RFID                                                 13070-14165
-//   OTA — Over-the-air firmware + filesystem update    14166-14845
-//   LVGL bridge + main weigh screen                      14846-15989
-//   Remote live view: the screen out, taps back in       15990-16839
-//   SETUP & LOOP                                         16840-18140
+//   CLOUD COMMUNICATION                                  11871-12238
+//   WEIGH WORKFLOW  (IDLE → SCANNING → STABLE_WAIT → SENDING) 12239-12753
+//   mDNS                                                 12754-12791
+//   SCALE                                                12792-12962
+//   ES8311 codec beep (I2S slave mode, Wire I2C @ 0x18)  12963-13080
+//   RFID                                                 13081-14176
+//   OTA — Over-the-air firmware + filesystem update    14177-14856
+//   LVGL bridge + main weigh screen                      14857-16000
+//   Remote live view: the screen out, taps back in       16001-16850
+//   SETUP & LOOP                                         16851-18151
 //
 //   To regenerate:  bash scripts/update_toc.sh
 // --- TOC END -----------------------------------------------
@@ -12095,7 +12095,10 @@ bool fsRegisterDevice(const String& deviceCode) {
 
     HTTPClient http;
     String url = fsBaseUrl + "/api/v1/devices/register";
-    if (!http.begin(url)) return false;
+    if (!http.begin(url)) {
+        Serial.println("[FilamentStudio] register: http.begin() failed (bad URL?)");
+        return false;
+    }
     http.addHeader("X-Device-Code", deviceCode);
 
     int code = http.POST((uint8_t*)nullptr, 0);
@@ -12107,10 +12110,18 @@ bool fsRegisterDevice(const String& deviceCode) {
         return false;
     }
 
-    DynamicJsonDocument doc(256);
-    if (deserializeJson(doc, resp)) return false;
+    DynamicJsonDocument doc(512);
+    DeserializationError err = deserializeJson(doc, resp);
+    if (err) {
+        Serial.printf("[FilamentStudio] register HTTP %d but JSON parse failed: %s | body=%s\n",
+                      code, err.c_str(), resp.c_str());
+        return false;
+    }
     const char* token = doc["token"] | nullptr;
-    if (!token || !*token) return false;
+    if (!token || !*token) {
+        Serial.printf("[FilamentStudio] register HTTP %d but no token in body=%s\n", code, resp.c_str());
+        return false;
+    }
 
     fsDeviceToken = String(token);
     prefs.begin("config", false);

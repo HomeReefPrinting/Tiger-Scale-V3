@@ -43,16 +43,16 @@ the source, so this table cannot silently disagree with the file.
 | 17 | Post-send state reset | 10630–10650 |
 | 18 | Shared weight push handler | 10651–10754 |
 | 19 | Web server (all HTTP routes) | 10755–11870 |
-| 20 | Cloud communication | 11871–12227 |
-| 21 | Weigh workflow state machine | 12228–12742 |
-| 22 | mDNS | 12743–12780 |
-| 23 | Scale (HX711 init, filtering, calibration) | 12781–12951 |
-| AUDIO | ES8311 codec beep (I2S slave, I2C 0x18) | 12952–13069 |
-| 24 | RFID (PN532 via `PN532Reader`, tag reading) | 13070–14165 |
-| 25 | OTA (firmware + filesystem update) | 14166–14845 |
-| LVGL | LVGL bridge + main weigh screen | 14846–15989 |
-| LIVE | Remote live view: the screen out, taps back in | 15990–16839 |
-| 26 | `setup()` + `loop()` | 16840–18140 |
+| 20 | Cloud communication | 11871–12238 |
+| 21 | Weigh workflow state machine | 12239–12753 |
+| 22 | mDNS | 12754–12791 |
+| 23 | Scale (HX711 init, filtering, calibration) | 12792–12962 |
+| AUDIO | ES8311 codec beep (I2S slave, I2C 0x18) | 12963–13080 |
+| 24 | RFID (PN532 via `PN532Reader`, tag reading) | 13081–14176 |
+| 25 | OTA (firmware + filesystem update) | 14177–14856 |
+| LVGL | LVGL bridge + main weigh screen | 14857–16000 |
+| LIVE | Remote live view: the screen out, taps back in | 16001–16850 |
+| 26 | `setup()` + `loop()` | 16851–18151 |
 
 Two gaps and two oddities in that numbering, all deliberate:
 
@@ -107,42 +107,42 @@ Two gaps and two oddities in that numbering, all deliberate:
 | `pushWeightToFilamentStudio` | 11995 | §20 |
 | `fsReportRfidResult` | 12064 | §20 |
 | `fsRegisterDevice` | 12093 | §20 |
-| `fsSendHeartbeat` | 12127 | §20 |
+| `fsSendHeartbeat` | 12138 | §20 |
 | `sendSingleUidToCloud` | 11874 | §20 |
 | `parseCloudSpoolMeta` | 11930 | §20 |
-| `pushWeightToCloud` | 12146 | §20 |
-| `fetchMetaFromApiByUid` | 12192 | §20 |
-| `handleWeighWorkflow` | 12281 | §21 |
-| `startMDNS` | 12746 | §22 |
-| `setupScale` | 12784 | §23 |
-| `isRapidChange` | 12815 | §23 |
-| `readWeight` | 12851 | §23 |
-| `playSoundTheme` | 13031 | §AUDIO |
-| `rfidSelectReader` | 13223 | §24 |
-| `normalizeRfidHwConfig` | 13277 | §24 |
-| `setupRFID` | 13287 | §24 |
-| `setupServo` | 13503 | §24 |
-| `processAutoTare` | 13517 | §24 |
-| `fetchMetaFromFirestore` | 13837 | §24 |
-| `readTigerTagMetadata` | 13939 | §24 |
-| `pollRFIDReader` | 14041 | §24 |
-| `recoverRFIDReaderIfNeeded` | 14124 | §24 |
-| `isDuplicateRecentUid` | 14144 | §24 |
-| `isUidLatched` | 14148 | §24 |
-| `finishRfidSession` | 14160 | §24 |
-| `otaApply` | 14353 | §25 |
-| `otaFetchLatest` | 14495 | §25 |
-| `performTare` | 15075 | §LVGL |
-| `lvglMainScreenGestureEvent` | 15118 | §LVGL |
-| `lvglBuildMainScreen` | 15125 | §LVGL |
-| `lvglUpdateMainScreen` | 15572 | §LVGL |
-| `lvglCloseEmptyWeighScreen` | 15847 | §LVGL |
-| `lvglEmptyWeighGestureEvent` | 15858 | §LVGL |
-| `lvglEmptyWeighTareBtnEvent` | 15865 | §LVGL |
-| `lvglOpenEmptyWeighScreen` | 15879 | §LVGL |
-| `lvglUpdateEmptyWeighScreen` | 15979 | §LVGL |
-| `setup` | 16859 | §26 |
-| `loop` | 17051 | §26 |
+| `pushWeightToCloud` | 12157 | §20 |
+| `fetchMetaFromApiByUid` | 12203 | §20 |
+| `handleWeighWorkflow` | 12292 | §21 |
+| `startMDNS` | 12757 | §22 |
+| `setupScale` | 12795 | §23 |
+| `isRapidChange` | 12826 | §23 |
+| `readWeight` | 12862 | §23 |
+| `playSoundTheme` | 13042 | §AUDIO |
+| `rfidSelectReader` | 13234 | §24 |
+| `normalizeRfidHwConfig` | 13288 | §24 |
+| `setupRFID` | 13298 | §24 |
+| `setupServo` | 13514 | §24 |
+| `processAutoTare` | 13528 | §24 |
+| `fetchMetaFromFirestore` | 13848 | §24 |
+| `readTigerTagMetadata` | 13950 | §24 |
+| `pollRFIDReader` | 14052 | §24 |
+| `recoverRFIDReaderIfNeeded` | 14135 | §24 |
+| `isDuplicateRecentUid` | 14155 | §24 |
+| `isUidLatched` | 14159 | §24 |
+| `finishRfidSession` | 14171 | §24 |
+| `otaApply` | 14364 | §25 |
+| `otaFetchLatest` | 14506 | §25 |
+| `performTare` | 15086 | §LVGL |
+| `lvglMainScreenGestureEvent` | 15129 | §LVGL |
+| `lvglBuildMainScreen` | 15136 | §LVGL |
+| `lvglUpdateMainScreen` | 15583 | §LVGL |
+| `lvglCloseEmptyWeighScreen` | 15858 | §LVGL |
+| `lvglEmptyWeighGestureEvent` | 15869 | §LVGL |
+| `lvglEmptyWeighTareBtnEvent` | 15876 | §LVGL |
+| `lvglOpenEmptyWeighScreen` | 15890 | §LVGL |
+| `lvglUpdateEmptyWeighScreen` | 15990 | §LVGL |
+| `setup` | 16870 | §26 |
+| `loop` | 17062 | §26 |
 
 ## Landmines — read the note before editing these
 
